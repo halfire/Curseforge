@@ -20,17 +20,10 @@ function LFG.ThemeFont(text, size, color)
     text:SetTextColor(unpack(S.colors[color or 'text']))
 end
 
+-- Listes déroulantes faites de nos cadres (PopupMenu.lua, T273) : jamais DropdownButton ni WowStyle1DropdownTemplate,
+-- dont le menu est celui de tout le jeu (DPS meter, clic droit sur un membre du groupe).
 function LFG.CreateDropdown(parent)
-    local dropdown = CreateFrame('DropdownButton', nil, parent, 'WowStyle1DropdownTemplate')
-    if not S.IsClassic() and dropdown.Background then
-        dropdown.Background:SetAlpha(0)
-        local border = S.Fill(dropdown, 'BACKGROUND', S.colors.line)
-        border:SetAllPoints()
-        local body = S.Fill(dropdown, 'BORDER', S.colors.raised)
-        body:SetPoint('TOPLEFT', 1, -1)
-        body:SetPoint('BOTTOMRIGHT', -1, 1)
-    end
-    if dropdown.Text and dropdown.Text.SetHeight then dropdown.Text:SetHeight(0) end
+    local dropdown = Q.PopupMenu.CreateDropdown(parent)
     local function paint(self)
         LFG.ThemeFont(self.Text, 12, self:IsEnabled() and 'text' or 'muted')
     end

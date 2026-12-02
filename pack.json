@@ -1,10 +1,10 @@
 {
- "version": "1.52.13",
+ "version": "1.52.23",
  "channel": "release",
  "addons": [
   [
    "Quintessence",
-   "1.52.13"
+   "1.52.23"
   ],
   [
    "quinte-craft",
@@ -20,11 +20,11 @@
   ],
   [
    "quinte-group",
-   "0.36.8"
+   "0.36.11"
   ],
   [
    "quinte-bis",
-   "0.12.10"
+   "0.12.11"
   ],
   [
    "quinte-ride",
@@ -35,5 +35,5 @@
    "0.6.0"
   ]
  ],
- "validated_beta_sha256": "f883f63c70eff11d97765f705371bccd138fef5d2ac25a3474b702570ba83700"
+ "validated_beta_sha256": "681c4075418d042fe8bd978ecdf223e553eb200ef385f5e38d23eec597b71529"
 }

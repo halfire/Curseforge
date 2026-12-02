@@ -160,6 +160,8 @@ local L = {
 	WHISPERS_TAB_TITLE = "Chuchotements",
 	WHISPERS_SECTION_TITLE = "Messages reçus",
 	LOCATION = "Localisation",
+	-- %s : la commande /who à taper, que l'addon ne peut ni taper ni envoyer (T256).
+	LOCATION_COMMAND_FORMAT = "Pour le localiser, tape : %s",
 	NO_WHISPERS = "Aucun chuchotement reçu.",
 	REMOVE = Blizzard("REMOVE", "Retirer"),
 	INVITE = Blizzard("INVITE", "Inviter"),

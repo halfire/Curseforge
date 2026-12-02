@@ -610,14 +610,15 @@ function api.SavePosition(x, y)
 	host:MarkDirty()
 end
 -- Adventure Guide draws its own context menu because Blizzard_Menu.AcquireMenu can assert in Forever 70009. A consumer
--- that defines one gets it with the same generator shape; the rest keep Blizzard's menu.
+-- that defines one gets it with the same generator shape; Quintessence draws it with its own frames.
 ---@param owner Frame
 ---@param generator fun(owner: Frame, root: any)
 local function OpenContextMenu(owner, generator)
 	if type(ns.ContextMenu) == "function" then
 		ns.ContextMenu(owner, generator)
-	else
-		MenuUtil.CreateContextMenu(owner, generator)
+	elseif QC.PopupMenu then
+		-- Quintessence : jamais le système de menus de Blizzard (règle 17, T274).
+		QC.PopupMenu.OpenContextMenu(owner, generator)
 	end
 end
 -- Every section header answers a right click the same way: the column's own switches, so a player can attach, detach

@@ -4,7 +4,7 @@
 ## Notes: Conteneur des addons de la guilde Quintessence : synchro de guilde commune et fenêtre à onglets (/quinte).
 ## Author: Quintessence
 ## X-Quinte-Edition: curseforge
-## Version: 1.52.13
+## Version: 1.52.23
 ## SavedVariables: QuintessenceDB
 ## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01
 ## AddonCompartmentFunc: Quintessence_Toggle
@@ -20,6 +20,7 @@ Sync.lua
 Characters.lua
 Style.lua
 Widgets.lua
+PopupMenu.lua
 ErrorLog.lua
 Diagnostic.lua
 CharacterSettings.lua

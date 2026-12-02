@@ -95,17 +95,17 @@ local EMPTY_TEXT = L.NO_WHISPERS
 local TOOLTIP_MAX_CHARS = 1000
 LFGF.WHISPER_TOOLTIP_MAX_CHARS = TOOLTIP_MAX_CHARS
 
---- Open Blizzard's player menu on this row: the shared one both lists open
---- (Row.OpenMenu, core/playerrow.lua), with what only a whisper carries.
+--- Open the player menu on this row: the shared one both lists open
+--- (Row.OpenMenu, core/playerrow.lua), our own frames since T273, with what
+--- only a whisper carries.
 ---
---- WHAT WE PASS THAT THE WHO LIST CANNOT:
+--- WHAT WE PASS:
 ---   * lineID -- the 11th payload field, NeverSecret
----     (ChatInfoDocumentation.lua:2610). UnitPopupReportChatButtonMixin:CanShow
----     needs a playerLocation that IsChatLineID (:1479-1490), so this is what
----     puts REPORT PLAYER in the menu, against this very whisper.
----   * guid -- the 12th, which is what a playerLocation is built from.
----   * chatType "WHISPER", which UnitPopupPopoutChatButtonMixin:CanShow tests
----     for (:412-424), earning Pop Out Chat a place.
+---     (ChatInfoDocumentation.lua:2610): Report Chat reports this very whisper.
+---   * guid -- the 12th.
+---
+--- No chat type (T257): it was what earned Blizzard's "Move to whisper window"
+--- a place, whose click made a chat window from our tainted stack.
 ---
 --- In chat-messaging lockdown the sender's name cannot be read, and the menu
 --- does not open at all (Row.OpenMenu says why).
@@ -116,7 +116,6 @@ local function ShowRowMenu(row)
 	end
 
 	Row.OpenMenu(row, entry.name, {
-		chatType = "WHISPER",
 		lineID = LFGF.Readable(entry.lineID, nil),
 		guid = LFGF.Readable(entry.guid, nil),
 	})
@@ -253,7 +252,7 @@ local function BuildRow(row)
 	end)
 end
 
---- Open the chat box with `/who "Firstname Surname"` typed in.
+--- Show the `/who "Firstname Surname"` command for the player to type.
 ---
 --- IT DOES NOT SEND THE /who, and cannot. The first version did, with
 --- C_FriendList.SendWho straight from this click, and the client refused it:
@@ -261,11 +260,9 @@ end
 ---     function 'SendWho()'.
 --- The sources say only HasRestrictions = true (FriendListDocumentation.lua
 --- :330-334), and RunMacroText is the same (UIMacrosDocumentation.lua:41-44).
---- So the addon stops one step short: the player presses Enter, and Blizzard's
---- chat box runs its own /who handler (ChatFrameEditBox.lua:442-446 ->
---- ParseText -> SlashCommands.lua:1106-1117), which sends it. ChatFrameUtil
---- .OpenChat (ChatFrameUtil.lua:433) is how ChatFrameUtil.SendTell pre-fills a
---- whisper (:367-386), which the players list already uses.
+--- So the addon stops short: the player types the command, and Blizzard's chat
+--- box runs its own /who handler (ChatFrameEditBox.lua:442-446 -> ParseText ->
+--- SlashCommands.lua:1106-1117), which sends it.
 ---
 --- IT NEVER OPENS BLIZZARD'S GROUP FINDER. The version before this opened the
 --- Who tab from this click. Blizzard's LFGParentFrameMixin:OnShow then wrote
@@ -281,8 +278,17 @@ end
 --- shift-click on a name sends, ItemRefHandlers.lua:38), and n- do not. A name
 --- here has two parts (CHARACTERNAME_SURNAME_SEPARATOR is a space,
 --- LuaEnum.lua:9533), and the quotes keep them one term.
+---
+--- NOTHING TYPED INTO THE CHAT BOX ANY MORE (T256). ChatFrameUtil.OpenChat from
+--- this click left Blizzard's chat box carrying our taint (ACTIVE_CHAT_EDIT_BOX,
+--- LAST_ACTIVE_CHAT_EDIT_BOX and the box's own fields) until a /reload; in a
+--- dungeon or in combat its text is secret, and Blizzard's chat code then
+--- errored on every key ("attempt to compare a secret string value (execution
+--- tainted by 'quinte-group')", ChatFrameEditBox.lua and
+--- ChatFrameEditBoxOverrides.lua), sometimes without sending the message. The
+--- line printed here shows the command; the player types it.
 local function OpenWhoFor(name)
-	ChatFrameUtil.OpenChat('/who "' .. name .. '"')
+	LFGF.Print(L.LOCATION_COMMAND_FORMAT:format('/who "' .. name .. '"'))
 end
 
 --- Place the shown links, RIGHT-ALIGNED and so BUILT RIGHT TO LEFT: the last
@@ -553,10 +559,6 @@ function LFGF.CreateWhisperLog(parent)
 	log:SetScript("OnHide", function(self)
 		self.ScrollBox:ScrollToEnd()
 	end)
-
-	-- The menu's one fix (Copy Character Name greyed out), registered once per
-	-- session by whichever list is built first.
-	Row.RegisterMenuModifier()
 
 	-- REGISTERED ON THE LOG, NOT ON WHATEVER IS SHOWING. It lives in a tab, so
 	-- most of the time it is hidden -- and a frame that is hidden still receives

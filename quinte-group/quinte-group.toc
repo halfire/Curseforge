@@ -3,7 +3,7 @@
 ## Group: Quintessence
 ## Notes: Module Quintessence - Compagnon de leveling, quêtes partagées, préférences de donjons et Codex secret de WoW Forever (/qgroup).
 ## Author: Quintessence
-## Version: 0.36.8
+## Version: 0.36.11
 ## SavedVariables: QuinteGroupDB
 ## Dependencies: Quintessence
 ## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01
@@ -22,6 +22,7 @@ Party.lua
 Codex.lua
 GuideData.lua
 Guides.lua
+PopupMenu.lua
 LFGHost.lua
 ThirdParty/LFGForever/locale.lua
 ThirdParty/LFGForever/db.lua

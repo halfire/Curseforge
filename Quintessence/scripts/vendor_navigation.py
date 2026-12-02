@@ -28,6 +28,23 @@ for p in out.rglob('*'):
  if rel=='UI/Tracker.lua':
   # L'intégration RestedXP n'est pas chargée : ne pas proposer une action vers une fonction absente.
   text=text.replace('\t\t\t\troot:CreateButton(L["Resume RestedXP guide"], function()\n\t\t\t\t\tns.ResumeRestedXP()\n\t\t\t\tend)\n','')
+ if rel=='Core/Core.lua':
+  # Règle 17 (T274) : jamais le système de menus de Blizzard (gestionnaire unique du jeu, marqué par l'addon puis en
+  # erreur sur les valeurs secrètes en donjon : DPS meter, clic droit sur un membre du groupe). Menus des cadres du
+  # conteneur (PopupMenu.lua), même générateur que MenuUtil.CreateContextMenu.
+  old='-- Opens a context menu on owner (MenuUtil.CreateContextMenu) and returns it.'
+  assert text.count(old)==1,'Core.lua : commentaire du menu introuvable'
+  text=text.replace(old,'-- Opens a context menu on owner (Quintessence.PopupMenu) and returns it.')
+  old='\treturn MenuUtil.CreateContextMenu(owner, generator)\n'
+  assert text.count(old)==1,'Core.lua : ouverture du menu introuvable'
+  text=text.replace(old,'\t-- Quintessence : nos propres cadres, jamais le système de menus de Blizzard (règle 17, T274).\n\tlocal menus = QC.PopupMenu\n\treturn menus and menus.OpenContextMenu(owner, generator) or nil\n')
+ if rel=='UI/TrackerHost.lua':
+  old='that defines one gets it with the same generator shape; the rest keep Blizzard\'s menu.'
+  assert text.count(old)==1,'TrackerHost.lua : commentaire du menu introuvable'
+  text=text.replace(old,'that defines one gets it with the same generator shape; Quintessence draws it with its own frames.')
+  old='\telse\n\t\tMenuUtil.CreateContextMenu(owner, generator)\n\tend\n'
+  assert text.count(old)==1,'TrackerHost.lua : menu de secours introuvable'
+  text=text.replace(old,'\telseif QC.PopupMenu then\n\t\t-- Quintessence : jamais le système de menus de Blizzard (règle 17, T274).\n\t\tQC.PopupMenu.OpenContextMenu(owner, generator)\n\tend\n')
  if rel=='Core/API.lua':text=text.replace('QuintessenceTravel.API = API','QuintessenceTravel.API = API\nns.API = API')
  if rel=='Core/SafeCall.lua':text=text.replace('local rawMessage = tostring(message)','local rawMessage = tostring(message)\n\tif QC.Error then QC.Error("voyages : " .. tostring(label), rawMessage) end')
  if rel=='Journey/JourneyInput.lua':text=text[:text.index('ns.Init(function()')]+'-- Quintessence : les gestes carte/minicarte et menus autonomes sont remplacés par le service commun.\n'
@@ -48,4 +65,4 @@ for p in out.rglob('*'):
 (out/'ShortestPathForever.toc').unlink()
 (root/'Navigation/Engine.xml').write_text('<Ui xmlns="http://www.blizzard.com/wow/ui/">\n'+''.join(' <'+('Include' if e.endswith('.xml') else 'Script')+' file="Engine/'+e+'"/>\n' for e in entries)+'</Ui>\n')
 shutil.copy2(up/'LICENSE',root/'COPYING')
-(root/'Navigation/Engine/UPSTREAM.json').write_text(json.dumps({'upstream':json.loads((root/'Navigation/engine.json').read_text()),'adaptations':['Isolated Quintessence engine namespace and frame names','Embedded media paths and XML load order','Settings and character storage in QuintessenceDB','Settings replaced by Quintessence controls; no standalone slash commands or integrations','Independent world map and minimap route visibility','Secret minimap tooltip titles ignored'],'excluded_entrypoints':sorted(exclude),'original_files_sha256':{str(p.relative_to(up)):hashlib.sha256(p.read_bytes()).hexdigest() for p in up.rglob('*') if p.is_file()}},indent=2)+'\n')
+(root/'Navigation/Engine/UPSTREAM.json').write_text(json.dumps({'upstream':json.loads((root/'Navigation/engine.json').read_text()),'adaptations':['Isolated Quintessence engine namespace and frame names','Embedded media paths and XML load order','Settings and character storage in QuintessenceDB','Settings replaced by Quintessence controls; no standalone slash commands or integrations','Independent world map and minimap route visibility','Secret minimap tooltip titles ignored','Context menus drawn with Quintessence frames, never the game menu system'],'excluded_entrypoints':sorted(exclude),'original_files_sha256':{str(p.relative_to(up)):hashlib.sha256(p.read_bytes()).hexdigest() for p in up.rglob('*') if p.is_file()}},indent=2)+'\n')

@@ -331,119 +331,30 @@ end
 -------------------------------------------------------
 ---------- The right-click menu
 -------------------------------------------------------
--- BOTH LISTS OPEN THE SAME MENU, Blizzard's own: the Whispers tab's log on a
--- whisper's sender, and the Player ratings tab on a recent ally (the author's
--- decision, 2026-11-13). .claude/rules/player-ratings.md
+-- BOTH LISTS OPEN THE SAME MENU: the Whispers tab's log on a whisper's sender,
+-- and the Player ratings tab on a recent ally (the author's decision,
+-- 2026-11-13). .claude/rules/player-ratings.md
+--
+-- OUR MENU, NOT BLIZZARD'S (T273). Until 0.36.10 this opened Blizzard's FRIEND
+-- player menu (UnitPopup_OpenMenu) from our code and changed it with
+-- Menu.ModifyMenu. Blizzard's menu system is ONE manager for the whole game:
+-- opened from here, it kept our taint, and the next menus the game opened --
+-- the Damage Meter's, a party member's right click -- ran tainted too and, in a
+-- dungeon where values are secret, errored on every click ("Menu.lua:2023
+-- attempt to perform boolean test on a secret boolean value (execution tainted
+-- by 'quinte-group')", then DamageMeterEntry.lua:535 until a /reload; the GM's
+-- BugGrabber, 2026-11-27). The menu is now Q.PopupMenu (PopupMenu.lua), our own
+-- frames, with Blizzard's entries in Blizzard's words and order
+-- (UnitPopupMenuFriend:GetEntries, UnitPopupSharedMenus.lua:193-211): Interact
+-- (Add WoW Friend, Invite, Whisper), Other (Ignore, Report Player). Copy
+-- Character Name is gone: CopyToClipboard is restricted, it never worked from
+-- an addon. Move to whisper window is gone with it (T257).
 
--- The menu Blizzard opens for a player you are not grouped with, and the tag it
--- carries: UnitPopupManager:OpenMenu tags every root description
--- "MENU_UNIT_"..which (UnitPopupShared.lua:110), which is what Menu.ModifyMenu
--- keys on.
-local MENU_WHICH = "FRIEND"
-local MENU_TAG = "MENU_UNIT_" .. MENU_WHICH
-
--- A private key on the contextData, so the modifier below can tell a menu this
--- addon opened from one Blizzard opened. Namespaced because contextData is
--- Blizzard's table, not ours.
-local MENU_MARKER = "lfgfPlayerMenu"
--- Another private key: entries a list adds to its own menu (Row.OpenMenu's
--- addEntries), run by the modifier below.
-local MENU_ENTRIES = "lfgfPlayerMenuEntries"
--- And the name exactly as the list gave it, "Firstname Surname": Blizzard's
--- OpenMenu splits contextData.name in two while regional unique names are off
--- (UnitPopupShared.lua:44-46), and Add WoW Friend wants the whole name.
-local MENU_FULL_NAME = "lfgfPlayerMenuFullName"
-
-local menuModifierRegistered = false
-
---- Open Blizzard's player menu on a row: Invite, Whisper, Ignore, Report Player
---- and Copy Character Name, each with its own CanShow, in Blizzard's own words
---- and Blizzard's own order (UnitPopupSharedMenus.lua:193-211).
----
---- THE FRIEND MENU, as FriendsFrame_ShowDropdown opens it
---- (Camelot/FriendsFrame.lua:200-222) and as a player's name in chat does
---- (ItemRefHandlers.lua:41-42). Blizzard's own Group Finder Who List
---- right-clicks a row into this call with nothing but a name (WhoList.lua:26,
---- :223).
----
---- IT ALL LOADS HERE, and the TOC is not obvious about it.
---- UnitPopupSharedButtonMixins leaves Invite:CanShow and Whisper:CanShow as
---- error("Unimplemented") (:549, :491); the implementations arrive from
---- [Family]\UnitPopupButtons.lua [AllowLoadGameType standard, camelot]
---- (Blizzard_UnitPopup.toc:11), which is Mainline's. Camelot loads its own
---- UnitPopupMenus.lua too, but the nine menus whose entries it replaces do not
---- include FRIEND (Camelot/UnitPopupMenus.lua:2-152).
----
---- UnitPopup_OpenMenu DIRECT rather than through FriendsFrame_ShowDropdown:
---- that wrapper builds its own contextData (:202-217) with nowhere to put the
---- marker, and without one the modifier below would change the friends list's
---- menu too. Everything the wrapper sets is set here: the name, chatTarget the
---- same name, a chat frame (Whisper hands it to ChatFrameUtil.SendTell,
---- UnitPopupSharedButtonMixins.lua:512), and the caller's fields (a GUID, a
---- chat line). The owner is the ROW, not the chat frame, so the menu closes
---- when the row does.
----
---- REFUSED OUTRIGHT WHEN THE NAME CANNOT BE READ. Blizzard's code works on it
---- as a string: UnitPopupManager:OpenMenu splits it while regional unique names
---- are off (UnitPopupShared.lua:44-46), and entries compare it with the
---- player's own (UnitPopupIgnoreButtonMixin:CanShow,
---- UnitPopupSharedButtonMixins.lua:390-393). On a hidden name, from our tainted
---- stack, either would error inside Blizzard's file. Answers whether it opened.
----
---- ENTRIES OF A LIST'S OWN: addEntries, when given, is called with the menu's
---- root description after Blizzard has built it, and may append to it (the
---- Player ratings tab's Set Note). Appended, because Menu.ModifyMenu runs after
---- Blizzard's generator (Menu.lua:2751-2764), so they come last.
----
---- TAINT, stated rather than hidden: the menu is built in our tainted stack,
---- as core/listpanel.lua's reuse of Blizzard's search-entry menu is. The one
---- entry that breaks is Copy Character Name, greyed out below.
-function Row.OpenMenu(row, name, fields, addEntries)
-	name = LFGF.Readable(name, nil)
-	if name == nil then
-		return false
-	end
-
-	local contextData = fields or {}
-	contextData.name = name
-	contextData.chatTarget = name
-	contextData.chatFrame = DEFAULT_CHAT_FRAME
-	contextData.ownerFrame = row
-	contextData[MENU_MARKER] = true
-	contextData[MENU_FULL_NAME] = name
-	contextData[MENU_ENTRIES] = addEntries
-	UnitPopup_OpenMenu(MENU_WHICH, contextData)
-	return true
-end
-
---- Grey out the one entry that cannot work from an addon.
----
---- CopyToClipboard is HasRestrictions (OsDocumentation.lua:12) and the menu is
---- built in OUR tainted stack, so clicking Copy Character Name raises
---- ADDON_ACTION_FORBIDDEN naming this addon and copies nothing. It is the ONLY
---- entry taint actually breaks: C_FriendList.AddOrDelIgnore and
---- C_PartyInfo.InviteUnit carry no restriction at all, and Whisper only opens
---- an edit box.
----
---- DISABLED, NOT REMOVED, because removing is not on offer. Blizzard's own
---- guide describes Menu.ModifyMenu as appending -- "a function that appends
---- elements to the menu" (11_0_0_MenuImplementationGuide.lua:402) -- and the
---- description mixin has an Insert (Menu.lua:427) with no matching Remove.
---- SetEnabled (:830) is the supported lever, so the entry stays visible and
---- greyed rather than firing an error.
----
---- Matched on the LABEL because the description does not carry the mixin that
---- made it -- CreateMenuDescription captures it in closures
---- (UnitPopupSharedButtonMixins.lua:187-193) -- and MenuUtil.GetElementText
---- (MenuUtil.lua:176-178) is the supported way to read one back. The label is
---- the same global the entry is built from, so it stays localised.
-local function DisableCopyCharacterName(rootDescription)
-	for _, elementDescription in rootDescription:EnumerateElementDescriptions() do
-		if MenuUtil.GetElementText(elementDescription) == COPY_CHARACTER_NAME then
-			elementDescription:SetEnabled(false)
-			return
-		end
-	end
+--- Is this the player themselves? Blizzard shows none of the entries below for
+--- one's own name (UnitPopupIgnoreButtonMixin:CanShow and the others).
+local function IsMe(name)
+	local ok, same = Q.Call(Quintessence.SameName, name, Quintessence.PlayerName())
+	return ok and same == true
 end
 
 --- ADD WOW FRIEND, the FIRST item of both lists' menus (the author's
@@ -456,64 +367,103 @@ end
 --- it are on (its CanShow, :3883-3885), even for someone already a friend; a
 --- click raises Blizzard's own event with the full name, and Blizzard's
 --- BattleNetInviteFrame opens its Send / Cancel window for it
---- (Blizzard_AddFriend/AddFriendTemplates.lua:11, :45-64), whose Send calls
---- C_BattleNet.SendTitleFriendInviteByName. That call is HasRestrictions
---- (BattleNetDocumentation.lua:336-345), but a probe from /run, which is
---- tainted like addon code, opened the window and sent the request with no
---- error (2026-11-13). The menu closes, as Blizzard's answer says (:3900).
----
---- ONE DIFFERENCE: a player with no BattleTag gets no entry. Blizzard's would
---- open CreateBattleTagFrame then (:3893-3894), and that frame is defined
---- nowhere in this client's sources. Kiosk mode, which greys Blizzard's out
---- (:3887-3889, UnitPopupSharedUtils.lua:208), is not followed: an event
---- client, never a player's.
----
---- FIRST: inserted at index 2, after the name, which is the first thing
---- Blizzard's OpenMenu adds to the menu (UnitPopupShared.lua:110-112), through
---- Insert (Menu.lua:427-437) on a button made by MenuUtil.CreateButton
---- (MenuUtil.lua:209-214), since the modifier runs after Blizzard's entries.
+--- (Blizzard_AddFriend/AddFriendTemplates.lua:11, :45-64). A player with no
+--- BattleTag gets no entry: Blizzard's would open CreateBattleTagFrame then,
+--- and that frame is defined nowhere in this client's sources.
 local function AddWoWFriend(rootDescription, name)
-	if name == nil or not (BNFeaturesEnabledAndConnected() and C_BattleNet.AreTitleFriendsEnabled()) then
+	if not (BNFeaturesEnabledAndConnected and BNFeaturesEnabledAndConnected()
+		and C_BattleNet and C_BattleNet.AreTitleFriendsEnabled and C_BattleNet.AreTitleFriendsEnabled()) then
 		return
 	end
 	if LFGF.Readable(select(2, BNGetInfo()), nil) == nil then
 		return
 	end
-	rootDescription:Insert(MenuUtil.CreateButton(ADD_WOW_FRIEND, function()
+	rootDescription:CreateButton(ADD_WOW_FRIEND or "Ajouter un ami WoW", function()
 		EventRegistry:TriggerEvent("BattleNetInviteFrame.TitleFriendInviteByNameRequested", name)
-		return MenuResponse.Close
-	end), 2)
+	end)
 end
 
---- The one modifier: grey out Copy Character Name, put Add WoW Friend first,
---- then add the entries the list asked for.
+--- REPORT PLAYER, as Blizzard's two report entries do it
+--- (UnitPopupReportButtonMixin:OnClick, UnitPopupSharedButtonMixins.lua
+--- :1321-1326): against the whisper when there is one (Report Chat, a chat
+--- line), otherwise against the player (Report Player, a GUID), offered only
+--- when C_ReportSystem.CanReportPlayer says so.
+local function AddReport(rootDescription, name, fields)
+	if not (C_ReportSystem and C_ReportSystem.CanReportPlayer and PlayerLocation and ReportInfo
+		and ReportFrame and Enum and Enum.ReportType) then
+		return
+	end
+	local location, reportType, label
+	if fields.lineID and PlayerLocation.CreateFromChatLineID then
+		location = select(2, Q.Call(PlayerLocation.CreateFromChatLineID, PlayerLocation, fields.lineID))
+		reportType, label = Enum.ReportType.Chat, REPORT_CHAT
+	elseif fields.guid and PlayerLocation.CreateFromGUID then
+		location = select(2, Q.Call(PlayerLocation.CreateFromGUID, PlayerLocation, fields.guid))
+		reportType, label = Enum.ReportType.Friend, REPORT_IN_WORLD_PLAYER
+	end
+	if not location or reportType == nil then
+		return
+	end
+	local ok, allowed = Q.Call(C_ReportSystem.CanReportPlayer, location)
+	if not ok or LFGF.Readable(allowed, false) ~= true then
+		return
+	end
+	rootDescription:CreateButton(label or REPORT_PLAYER or "Signaler", function()
+		local info = ReportInfo:CreateReportInfoFromType(reportType)
+		ReportFrame:InitiateReport(info, name, location)
+	end)
+end
+
+--- Open the player menu on a row: Interact (Add WoW Friend, Invite, Whisper),
+--- Other (Ignore, Report Player), then the list's own entries.
 ---
---- SCOPED BY THE MARKER, and that is the important part. A modifier registered
---- for this tag fires for EVERY FRIEND menu in the game -- the friends list, a
---- player's name in chat -- where Copy Character Name works perfectly, because
---- Blizzard's code is untainted. Changing those menus would be a far worse bug
---- than the one being fixed.
-local function ModifyOurMenu(_, rootDescription, contextData)
-	if not (contextData and contextData[MENU_MARKER]) then
-		return
+--- fields: guid, and lineID for a whisper (what puts Report Chat in the menu).
+--- addEntries, when given, is called with the menu's root description and may
+--- append to it (the Player ratings tab's Set Note).
+---
+--- WHISPER GOES THROUGH THE CONTAINER (T256): Quintessence.Whisper prints the
+--- name as a player link; the player's click on it is Blizzard's own code, so
+--- the chat box never carries our taint. INVITE through Quintessence.Invite,
+--- as the row's Invite button does. IGNORE is Blizzard's own call
+--- (C_FriendList.AddOrDelIgnore, UnitPopupIgnoreButtonMixin:OnClick), which
+--- carries no restriction.
+---
+--- REFUSED OUTRIGHT WHEN THE NAME CANNOT BE READ (chat-messaging lockdown).
+--- Answers whether it opened.
+function Row.OpenMenu(row, name, fields, addEntries)
+	name = LFGF.Readable(name, nil)
+	if name == nil then
+		return false
 	end
-	DisableCopyCharacterName(rootDescription)
-	AddWoWFriend(rootDescription, contextData[MENU_FULL_NAME])
-	local addEntries = contextData[MENU_ENTRIES]
-	if addEntries then
-		addEntries(rootDescription)
-	end
-end
-
---- Register the modifier above, ONCE PER SESSION, whichever list is built
---- first. Menu.ModifyMenu appends to a callback registry (Menu.lua:2767-2787), so a
---- registration per list would stack duplicates -- each harmless on its own,
---- all doing the same work. Called by each list's factory, so the modifier
---- exists from when the window is built, never before.
-function Row.RegisterMenuModifier()
-	if menuModifierRegistered then
-		return
-	end
-	menuModifierRegistered = true
-	Menu.ModifyMenu(MENU_TAG, ModifyOurMenu)
+	fields = fields or {}
+	Q.PopupMenu.OpenContextMenu(row, function(_, rootDescription)
+		rootDescription:CreateTitle(name)
+		if not IsMe(name) then
+			if UNIT_FRAME_DROPDOWN_SUBSECTION_TITLE_INTERACT then
+				rootDescription:CreateTitle(UNIT_FRAME_DROPDOWN_SUBSECTION_TITLE_INTERACT)
+			end
+			AddWoWFriend(rootDescription, name)
+			rootDescription:CreateButton(PARTY_INVITE or INVITE or "Inviter", function()
+				if not InCombatLockdown() then Quintessence.Invite(name) end
+			end)
+			rootDescription:CreateButton(WHISPER or "Chuchoter", function()
+				Quintessence.Whisper(name)
+			end)
+			if UNIT_FRAME_DROPDOWN_SUBSECTION_TITLE_OTHER then
+				rootDescription:CreateTitle(UNIT_FRAME_DROPDOWN_SUBSECTION_TITLE_OTHER)
+			end
+			if C_FriendList and C_FriendList.AddOrDelIgnore then
+				local ok, ignored = Q.Call(C_FriendList.IsOnIgnoredList, name)
+				local label = (ok and ignored == true) and (IGNORE_REMOVE or "Ne plus ignorer") or (IGNORE or "Ignorer")
+				rootDescription:CreateButton(label, function()
+					Q.Call(C_FriendList.AddOrDelIgnore, Quintessence.WhisperTarget(name) or name)
+				end)
+			end
+			AddReport(rootDescription, name, fields)
+		end
+		if addEntries then
+			addEntries(rootDescription)
+		end
+	end)
+	return true
 end

@@ -136,7 +136,7 @@ function ns.OpenWorldMap(uiMap, hint)
 	return false
 end
 
--- Opens a context menu on owner (MenuUtil.CreateContextMenu) and returns it. Under the gamepad interface a menu this
+-- Opens a context menu on owner (Quintessence.PopupMenu) and returns it. Under the gamepad interface a menu this
 -- addon opens is blocked the same way (#158), so none opens, the player is told why and nil comes back.
 ---@param owner Region
 ---@param generator fun(owner: Region, root: table)
@@ -146,7 +146,9 @@ function ns.ContextMenu(owner, generator)
 		ns.Print(ns.L["This menu needs mouse and keyboard."])
 		return nil
 	end
-	return MenuUtil.CreateContextMenu(owner, generator)
+	-- Quintessence : nos propres cadres, jamais le système de menus de Blizzard (règle 17, T274).
+	local menus = QC.PopupMenu
+	return menus and menus.OpenContextMenu(owner, generator) or nil
 end
 
 ---@param message string

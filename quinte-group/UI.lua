@@ -1316,15 +1316,19 @@ function UI.ShowTab(tabId, dungeonCode)
     if mainFrame and tabs[tabId] then switchTab(tabId) end
 end
 
--- Accueil de Quintessence (conteneur 1.49.0) : tuile Donjons et quêtes en commun dans la colonne À faire
+-- Accueil de Quintessence (conteneur 1.49.0) : tuile Donjons, avec les quêtes en commun en bas de la tuile.
+-- Plus dans la colonne À faire (T256, demande du GM : « ça spamme ») : À faire est recopié dans la cloche des
+-- notifications et sur le bouton de la minicarte, et les quêtes en commun y changeaient à chaque membre connecté.
 local ROLE_WORDS = { TANK = 'tank', HEALER = 'soigneur', DAMAGER = 'DPS' }
+local HOME_QUESTS = 2 -- quêtes en commun montrées dans la tuile (8 lignes : 2 donjons de 2 lignes, inscription, 2 quêtes)
 function Q.Home()
     if not Q.ready then return nil end
     local list, lines, people = Q.HomeDungeons(), {}, {}
     for _, d in ipairs(list) do for _, m in ipairs(d.members) do people[m.name] = true end end
     local count = 0
     for _ in pairs(people) do count = count + 1 end
-    for i = 1, math.min(3, #list) do
+    local shared = Q.FindSharedQuests and Q.FindSharedQuests() or {}
+    for i = 1, math.min(#shared > 0 and 2 or 3, #list) do
         local d = list[i]
         local names = {}
         for j = 1, math.min(3, #d.members) do
@@ -1348,21 +1352,21 @@ function Q.Home()
         for _, code in ipairs(mine) do local info = Q.GetDungeonInfo(code); shorts[#shorts + 1] = Q.Safe(info and (info.short or info.name) or code) end
         lines[#lines + 1] = { 'Tu es inscrit : ' .. table.concat(shorts, ', '), 'mint' }
     else lines[#lines + 1] = { 'Inscris-toi dans l’onglet Donjons pour être trouvé.', 'muted' } end
-    local first = list[1] and list[1].code or mine[1]
-    local out = { tile = { title = 'Donjons', icon = 'Interface\\Icons\\INV_Misc_Book_08', order = 30, value = count,
-        label = count > 1 and 'membres cherchent un groupe' or 'membre cherche un groupe', lines = lines,
-        hint = 'Clic : onglet Donjons, bouton Inviter', action = function() UI.ShowTab('dungeons', first) end } }
-    -- À faire : quêtes en commun avec des membres connectés (deux au plus)
-    local shared = Q.FindSharedQuests and Q.FindSharedQuests() or {}
-    out.todo = {}
-    for i = 1, math.min(2, #shared) do
+    -- Quêtes en commun avec des membres connectés (deux au plus, le reste compté)
+    for i = 1, math.min(HOME_QUESTS, #shared) do
         local q, who = shared[i], shared[i].members[1]
         local whoName = type(who) == 'table' and (who.name or who[1]) or who
-        out.todo[#out.todo + 1] = { text = 'Quête en commun : ' .. Q.Safe(q.title) .. ' (avec ' .. Q.Safe(Quintessence.DisplayName(tostring(whoName or '?')))
-            .. (#q.members > 1 and (' +' .. (#q.members - 1)) or '') .. ')', tone = 'mint', order = 60,
-            action = function() UI.ShowTab('leveling'); UI.ShowSharedQuest(q.title) end }
+        local more = (i == HOME_QUESTS and #shared > HOME_QUESTS) and (' · ' .. (#shared - HOME_QUESTS) .. ' autre' .. (#shared - HOME_QUESTS > 1 and 's' or '')) or ''
+        lines[#lines + 1] = { 'Quête en commun : ' .. Q.Safe(q.title) .. ' (avec ' .. Q.Safe(Quintessence.DisplayName(tostring(whoName or '?')))
+            .. (#q.members > 1 and (' +' .. (#q.members - 1)) or '') .. ')' .. more, 'mint' }
     end
-    return out
+    local first = list[1] and list[1].code or mine[1]
+    local onlyQuests = #list == 0 and #shared > 0
+    return { tile = { title = 'Donjons', icon = 'Interface\\Icons\\INV_Misc_Book_08', order = 30, value = count,
+        label = count > 1 and 'membres cherchent un groupe' or 'membre cherche un groupe', lines = lines,
+        hint = onlyQuests and 'Clic : onglet Quêtes partagées' or (#shared > 0 and 'Clic : onglet Donjons · quêtes dans Quêtes partagées')
+            or 'Clic : onglet Donjons, bouton Inviter',
+        action = function() if onlyQuests then UI.ShowTab('leveling') else UI.ShowTab('dungeons', first) end end } }
 end
 
 function UI.Toggle() Quintessence.UI.Toggle('group') end

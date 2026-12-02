@@ -33,6 +33,10 @@ local frame, content, home, sidebar, locked, header
 local display -- panneau Réglages > Affichage (UI.CreateDisplayPanel)
 local nav, panels = {}, {}
 local current
+-- Dernière page ouverte depuis la connexion ou le /reload (T287) : en mémoire Lua seulement, jamais dans les
+-- SavedVariables. Fermer puis rouvrir la fenêtre remet cette page (son onglet intérieur reste celui du module) ; une
+-- déconnexion ou un /reload recrée l'état Lua, et la première ouverture repart de l'accueil.
+local lastPage
 -- Appel d'une méthode facultative (cadres simulés des tests, clients anciens)
 local function call(f, method, ...)
     if type(f) ~= 'table' and type(f) ~= 'userdata' then return nil end
@@ -752,8 +756,9 @@ function UI.Open(id)
         if ok and shown then Core.Profile.MarkWelcomeSeen(); return end
     end
     if id == 'profil' then Core.settingsTab = 'profile'; id = 'settings' end
-    id = id or (QuintessenceDB and QuintessenceDB.lastTab) or 'home'
-    if id == 'profil' then Core.settingsTab = 'profile'; id = 'settings' end
+    -- Sans page demandée : la dernière de la session (T287). Module coupé, absent ou plus visible (onglet d'officier
+    -- après une perte de grade) : l'accueil.
+    id = id or lastPage or 'home'
     local m = Core.modules[id]
     if id ~= 'home' and not (m and m.create and (not m.visible or m.visible())) then id = 'home'; m = nil end
     if m and not panels[id] then
@@ -761,7 +766,7 @@ function UI.Open(id)
         if not ok or type(panel) ~= 'table' then id = 'home'; m = nil else panels[id] = panel end
     end
     current = id
-    if QuintessenceDB then QuintessenceDB.lastTab = id end
+    lastPage = id
     for key, panel in pairs(panels) do if key ~= id then panel:Hide() end end
     fit()
     if id ~= 'home' then place(id, panels[id]) end
@@ -818,6 +823,9 @@ function UI.Element(name, id)
     if name == 'grip' then return frame.grip end
     if name == 'nav' then return nav[id] end
 end
+
+--- Page que la fenêtre rouvrira (T287) : la dernière ouverte depuis la connexion ou le /reload, sinon l'accueil.
+function UI.LastPage() return lastPage or 'home' end
 
 function UI.AnyOpen() return frame ~= nil and frame:IsShown() end
 function UI.IsOpen(id) return frame ~= nil and frame:IsShown() and current == id end

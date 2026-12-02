@@ -19,7 +19,6 @@ ADDONS=[
     ('quinte-caract','Core.lua'),
     ('quinte-event','Core.lua'),
     ('quinte-raid','Core.lua'),
-    ('quinte-layer','Core.lua'),
     ('quinte-map','Core.lua'),
     ('quinte-group','Core.lua'),
     ('quinte-bis','Core.lua'),
@@ -43,6 +42,7 @@ Installation
 Quintessence est obligatoire, les modules sont facultatifs : supprime le dossier d'un module pour t'en passer.
 Le moteur de voyage est intégré dans Quintessence. Réglages > Voyages permet de choisir son affichage.
 Si une ancienne version du pack a installé ShortestPathForever, retirer son ancien dossier après avoir fermé le jeu.
+Layers est retiré temporairement : supprimer aussi Interface/AddOns/quinte-layer s’il subsiste après la mise à jour.
 Crédits, sources et licences : Quintessence/THIRD_PARTY.md et Quintessence/COPYING.
 La page Aide de la fenêtre explique chaque onglet.
 """

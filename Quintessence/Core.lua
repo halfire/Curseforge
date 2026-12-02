@@ -13,7 +13,7 @@ local addonName, Core = ...
   Règle Retail 12+ : aucune écriture dans une table, une fonction ou un cadre de Blizzard.
 ]]
 Quintessence = Core -- seule globale publique de la suite (nom propre, jamais une globale de Blizzard)
-Core.name, Core.version = addonName or 'Quintessence', '1.52.13'
+Core.name, Core.version = addonName or 'Quintessence', '1.52.23'
 Core.modules, Core.syncModules, Core.channels, Core.debug = {}, {}, {}, { errors = {}, slow = {} }
 
 function Core.Call(fn, ...)
@@ -268,15 +268,38 @@ function Core.Count(t)
 end
 --- Nom à utiliser pour chuchoter ou inviter (Forever refuse « Prénom Nom-Royaume »).
 function Core.WhisperTarget(name) return Names.WhisperTarget(name) end
---- Ouvre la saisie d'un chuchotement vers ce joueur (nom avec espace compris).
-function Core.Whisper(name)
+--- JAMAIS la saisie du chat de WoW ouverte ou remplie depuis l'addon (ChatFrameUtil.SendTell, OpenChat, InsertLink,
+--- ChatFrame_OpenChat…) : le chat garde alors la marque de l'addon jusqu'au /reload, et en donjon ou en combat, où son
+--- texte est secret, le code de Blizzard plante à chaque touche (« attempt to compare a secret string value (execution
+--- tainted by …) », message parfois pas envoyé ; T256). L'addon écrit une ligne dans le chat avec un lien : c'est le
+--- clic du joueur sur ce lien qui fait agir le jeu, par son propre code, sans marque.
+
+--- Lien de joueur pour le chat : clic gauche, le jeu ouvre le chuchotement ; clic droit, son menu (Inviter, Ignorer…).
+--- Nil pour un nom illisible (secret en donjon ou en combat) ou qui casserait le lien.
+function Core.PlayerLink(name)
+    if type(name) ~= 'string' or (type(issecretvalue) == 'function' and issecretvalue(name)) then return nil end
     local target = Core.WhisperTarget(name)
-    if type(target) ~= 'string' or target == '' then return end
-    local tell = (ChatFrameUtil and ChatFrameUtil.SendTell) or ChatFrame_SendTell
-    if tell then Core.Call(tell, target) elseif ChatFrame_OpenChat then Core.Call(ChatFrame_OpenChat, '/w ' .. target .. ' ') end
+    if type(target) ~= 'string' or target == '' or target:find('[|:%[%]]') then return nil end
+    return '|Hplayer:' .. target .. '|h[' .. target .. ']|h'
 end
---- Maj+clic sur un objet de nos fenêtres : met son lien dans le chat (ouvert s'il est fermé, dans le dernier canal utilisé).
---- `item` : numéro ou lien d'objet. Renvoie vrai si le clic était un Maj+clic : l'appelant ne fait alors rien d'autre.
+--- Chuchoter à ce joueur : une ligne du chat donne son nom cliquable (voir plus haut). Vrai si la ligne est écrite.
+function Core.Whisper(name)
+    local link = Core.PlayerLink(name)
+    if not link then return false end
+    Core.Print('Clique sur |c' .. Core.Style.hex.gold .. link .. '|r pour lui chuchoter.')
+    return true
+end
+-- Liens d'objets écrits par Core.LinkItem (lien → GetTime()) : la liste BiS ne prend pas pour elle le Maj+clic qui les
+-- met ensuite dans la saisie.
+local printedLinks = {}
+--- Vrai si ce lien d'objet vient d'être écrit dans le chat par Core.LinkItem (5 minutes).
+function Core.PrintedLink(link)
+    local at = type(link) == 'string' and printedLinks[link]
+    return at and GetTime and GetTime() - at < 300 or false
+end
+--- Maj+clic sur un objet de nos fenêtres : écrit son lien dans le chat ; Entrée puis Maj+clic sur ce lien le met dans la
+--- saisie, par le code du jeu (voir plus haut). `item` : numéro ou lien d'objet. Renvoie vrai si le clic était un
+--- Maj+clic : l'appelant ne fait alors rien d'autre.
 function Core.LinkItem(item)
     if not (IsModifiedClick and IsModifiedClick('CHATLINK')) then return false end
     local link = type(item) == 'string' and item:find('|Hitem:', 1, true) and item or nil
@@ -293,20 +316,12 @@ function Core.LinkItem(item)
         if id then Core.Print('Objet pas encore chargé par le jeu, refais Maj+clic dans une seconde.') end
         return true
     end
-    -- Forever : ChatFrameUtil.InsertLink (ChatEdit_InsertLink n'y est pas chargé). Le drapeau évite qu'un module
-    -- qui surveille les liens (liste BiS de quinte-bis) prenne ce clic pour le sien.
-    Core.linkingItem = true
-    local insert = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink
-    local inserted = false
-    if insert then
-        local ok, value = pcall(insert, link)
-        inserted = ok and value and true or false
+    local now = GetTime and GetTime() or 0
+    for old, at in pairs(printedLinks) do
+        if now - at >= 300 then printedLinks[old] = nil end
     end
-    if not inserted then
-        local open = (ChatFrameUtil and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
-        if open then pcall(open, link) end
-    end
-    Core.linkingItem = false
+    printedLinks[link] = now
+    Core.Print('Entrée, puis Maj+clic sur ' .. link .. ' pour le mettre dans ton message.')
     return true
 end
 
@@ -416,6 +431,9 @@ function Core.Init()
     if type(QuintessenceDB) ~= 'table' then QuintessenceDB = {} end
     QuintessenceDB.format = QuintessenceDB.format or 1
     if QuintessenceDB.syncEnabled == nil then QuintessenceDB.syncEnabled = true end
+    -- Dernier onglet gardé d'une session à l'autre jusqu'à la 1.52.19 : la fenêtre retient maintenant sa page en
+    -- mémoire de session seulement (UI.lua, T287), l'ancien champ est effacé (jamais lu par le site)
+    QuintessenceDB.lastTab = nil
     -- Interface choisie (moderne par défaut), fixée pour la session avant la création de toute fenêtre
     QuintessenceDB.theme = Core.Style.ThemeName(QuintessenceDB.theme) or 'modern'
     Core.Style.Apply(QuintessenceDB.theme)

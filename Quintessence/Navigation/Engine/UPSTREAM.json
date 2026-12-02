@@ -13,7 +13,8 @@
     "Settings and character storage in QuintessenceDB",
     "Settings replaced by Quintessence controls; no standalone slash commands or integrations",
     "Independent world map and minimap route visibility",
-    "Secret minimap tooltip titles ignored"
+    "Secret minimap tooltip titles ignored",
+    "Context menus drawn with Quintessence frames, never the game menu system"
   ],
   "excluded_entrypoints": [
     "Core/LeaderboardsData.lua",

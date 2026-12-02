@@ -494,15 +494,13 @@ local function SetNoteEntry(guid)
 	end
 end
 
---- Blizzard's player menu on a row, for the ally it shows: the menu the
---- whisper log opens (Row.OpenMenu, core/playerrow.lua), named and keyed the
---- way Blizzard's own Recent Allies list opens one -- fullName and guid
---- (Blizzard_RecentAlliesTemplates.lua:345-358). The same FRIEND menu for an
+--- The player menu on a row, for the ally it shows: the menu the whisper log
+--- opens (Row.OpenMenu, core/playerrow.lua, our own frames since T273), named
+--- and keyed the way Blizzard's own Recent Allies list opens one -- fullName
+--- and guid (Blizzard_RecentAlliesTemplates.lua:345-358). The same menu for an
 --- offline ally, by the author's decision: Whisper and Invite then get the
---- server's own "not online" answer. No chat type or chat line: a recent ally
---- is no whisper, so the menu reports the player by the GUID
---- (UnitPopupReportFriendButtonMixin:CanShow, UnitPopupSharedButtonMixins.lua
---- :1450-1461).
+--- server's own "not online" answer. No chat line: a recent ally is no
+--- whisper, so Report Player reports by the GUID.
 local function ShowRowMenu(row)
 	local entry = row.entry
 	if not entry then
@@ -706,10 +704,6 @@ end
 function LFGF.CreatePlayerRatings(parent)
 	local ratings = CreateFrame("Frame", nil, parent)
 	ratings:Hide()
-
-	-- The menu's one fix (Copy Character Name greyed out), registered once per
-	-- session by whichever list is built first.
-	Row.RegisterMenuModifier()
 
 	local scrollBox, scrollBar, empty = LFGF.CreateScrollList(ratings)
 	ratings.ScrollBox = scrollBox

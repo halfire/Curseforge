@@ -1494,19 +1494,14 @@ local function DeleteMyFilter(panel, name)
 end
 
 --- The menu: one row per filter, in save order. A row is a plain button, not a
---- radio -- nothing is ever "selected", and the dropdown's text never changes
---- (WowStyle1FilterDropdownTemplate is Blizzard's fixed-text filter dropdown,
---- MenuTemplates.lua:1001-1005). A button's nil response closes the menu
---- (Menu.lua:2296).
+--- radio -- nothing is ever "selected", and the dropdown's text never changes.
+--- A button's nil response closes the menu.
 ---
---- THE x IS BLIZZARD'S, the recipe of their Cooldown Viewer layout menu
---- (CooldownViewerSettings.lua:1149-1165): an initializer attaches
---- MenuTemplates' auto-hide cancel button, shown while the row is hovered,
---- with DELETE as its tooltip. It takes the GEAR's anchor, RIGHT to the row's
---- RIGHT (MenuVariants.lua:9): the cancel anchor hangs it LEFT of whatever it
---- is given -- the gear, in Blizzard's rows -- which here would be outside the
---- menu. The menu sizes each row to everything attached to it
---- (MeasureExtents, Menu.lua:988-1050), so the x gets room of its own.
+--- OUR MENU, NOT BLIZZARD'S (T273): Q.PopupMenu (PopupMenu.lua). Blizzard's menu
+--- is one manager for the whole game, and opened from here it carried our taint
+--- into the Damage Meter's and the party frames' menus (secret values in a
+--- dungeon, errors on every click). The x at the end of a row is ours too
+--- (SetDeleteButton), with DELETE as its tooltip.
 local function SetupMyFiltersMenu(panel)
 	panel.MyFiltersDropdown:SetupMenu(function(_, rootDescription)
 		rootDescription:SetTag("MENU_LFGF_MY_FILTERS")
@@ -1515,13 +1510,8 @@ local function SetupMyFiltersMenu(panel)
 			local row = rootDescription:CreateButton(ShownName(name), function()
 				ApplyMyFilter(panel, name)
 			end)
-			row:AddInitializer(function(button)
-				local delete = MenuTemplates.AttachAutoHideCancelButton(button)
-				MenuTemplates.SetUtilityButtonTooltipText(delete, L.DELETE)
-				MenuTemplates.SetUtilityButtonAnchor(delete, MenuVariants.GearButtonAnchor, button)
-				MenuTemplates.SetUtilityButtonClickHandler(delete, function()
-					DeleteMyFilter(panel, name)
-				end)
+			row:SetDeleteButton(L.DELETE, function()
+				DeleteMyFilter(panel, name)
 			end)
 		end
 	end)
@@ -1577,15 +1567,13 @@ local function BuildMyFilterControls(panel)
 	-- it: a framed WowStyle1FilterDropdownTemplate (foreign beside two text
 	-- links), then the Damage Meter's round arrow button (too big).
 	--
-	-- ONE DropdownButton WITH NO TEMPLATE holds both, sized to them, the way
-	-- Blizzard builds the Minimap tracking button (Mainline/MinimapTrackingButton.xml:3).
-	-- The intrinsic brings the menu and opens it on mouse down
-	-- (DropdownButton.lua:100-106); the words are inside the button, so they
-	-- are as clickable as the caret with no hit-rect trick. Like a link, it is
-	-- exactly as wide as what it shows and a link's height, and the words turn
-	-- white on hover. HookScript, not SetScript: the intrinsic's own scripts
-	-- must stay.
-	local dropdown = CreateFrame("DropdownButton", nil, section)
+	-- ONE BUTTON OF OUR OWN holds both, sized to them, with Q.PopupMenu.Attach
+	-- (PopupMenu.lua, T273): the menu opens on mouse down, under the button,
+	-- and it is ours, never Blizzard's DropdownButton. The words are inside the
+	-- button, so they are as clickable as the caret with no hit-rect trick.
+	-- Like a link, it is exactly as wide as what it shows and a link's height,
+	-- and the words turn white on hover.
+	local dropdown = Q.PopupMenu.Attach(CreateFrame("Button", nil, section))
 	dropdown:SetPoint("RIGHT", leftSeparator, "LEFT", -HEADER_LINK_GAP, 0)
 
 	local label = S.Text(dropdown, 12, S.colors.gold)

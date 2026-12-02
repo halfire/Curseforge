@@ -441,7 +441,9 @@ end
 -- ouvert : l'objet va dans la liste, à l'emplacement choisi. hooksecurefunc : aucune écriture dans le code de Blizzard.
 local lastLink, lastAt = nil, 0
 local function onItemLink(link)
-    if Quintessence.linkingItem then return end -- Maj+clic sur une de nos lignes : le lien va au chat, pas dans la liste
+    -- Lien écrit dans le chat par un Maj+clic sur une de nos lignes (Quintessence.LinkItem, T256) : le Maj+clic du joueur
+    -- dessus le met dans son message, pas dans la liste
+    if Quintessence.PrintedLink and Quintessence.PrintedLink(link) then return end
     if not frame or not frame:IsVisible() or type(link) ~= 'string' or not link:find('item:', 1, true) then return end
     if IsModifiedClick and not IsModifiedClick('CHATLINK') then return end
     local now = GetTime()

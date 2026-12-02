@@ -124,8 +124,9 @@ function Core.MinimapCreate()
             if mouse == 'RightButton' then Core.Debug()
             elseif notice and type(notice.open) == 'function' then notice.open()
             elseif others and Core.UI.Open and Core.UI.ShowNotifications then
-                -- Notifications : la fenêtre s'ouvre avec la liste de la cloche dépliée
-                Core.UI.Open('home'); Core.UI.ShowNotifications()
+                -- Notifications : la fenêtre s'ouvre avec la liste de la cloche dépliée, sur la dernière page de la
+                -- session (T287 ; l'accueil seulement à la première ouverture après la connexion ou un /reload)
+                Core.UI.Open(Core.UI.LastPage and Core.UI.LastPage() or 'home'); Core.UI.ShowNotifications()
             else Core.UI.Toggle() end
         end)
     end)

@@ -879,58 +879,76 @@ end
 ---------- The right-click menu
 -------------------------------------------------------
 
---- Open Blizzard's own search-entry menu on one of our rows.
+--- Our own menu on a listing: Blizzard's four actions, in Blizzard's order and
+--- with Blizzard's labels (LFGBrowseMixin:CreateSearchEntryMenu,
+--- Blizzard_LFGVanilla_Browse.lua:849-879), but NOT Blizzard's menu (T256/T257).
 ---
---- THEIR MENU, NOT ONE OF OURS. LFGBrowseMixin:CreateSearchEntryMenu reads only
---- searchEntry.resultID (Browse.lua:1002-1034), so a row of ours satisfies it --
---- and it brings the four actions with it: Send Message, Group Invite with its
---- eligibility rules (:1456-1472), Report Group and Report Advertisement
---- (:1495-1509), each with Blizzard's own localised label. Rebuilding that
---- would be a menu that has to be kept in step with theirs forever.
+--- WHY NOT THEIRS ANY MORE. Their menu was built in our tainted stack, and its
+--- Send Message ran ChatFrameUtil.SendTell from there. Blizzard's chat box then
+--- carried our taint until a /reload (ACTIVE_CHAT_EDIT_BOX,
+--- LAST_ACTIVE_CHAT_EDIT_BOX, the box's own fields), and in a dungeon or in
+--- combat, where its text, chat type and tell target are secret, every Enter
+--- errored inside Blizzard's code ("attempt to compare local 'type' (a secret
+--- string value, while execution tainted by 'quinte-group')", UpdateHeader,
+--- reported by the GM 2026-11-24). Their menu has no tag, so Menu.ModifyMenu
+--- cannot reach its entry.
 ---
---- TWO THINGS THAT LOOK LIKE PROBLEMS AND ARE NOT, both checked:
+--- WHAT EACH ENTRY DOES NOW:
+---   * Send Message -> Quintessence.Whisper: a clickable name in the chat, and
+---     the player's click on it is Blizzard's own code. Greyed out when the
+---     leader's name cannot be read (chat-messaging lockdown).
+---   * Group Invite -> Quintessence.Invite, as the row's Invite button does,
+---     offered on Blizzard's own rule (LFGBrowseUtil_GetInviteActionForResult:
+---     a solo listing, and the player may invite). Not in combat.
+---   * Report Group / Report Advertisement -> Blizzard's own helpers, called
+---     exactly as their menu called them.
+--- The owner is the ROW, so the menu closes when the row goes.
 ---
----   * The menu opens at the CURSOR, not at the owner region --
----     InputUtil.AnchorRegionToCursor (Menu.lua:2602), and their comment at
----     :2581-2583 says so outright. The owner only decides when the menu
----     auto-closes.
----   * The owner they pass, LFGBrowseFrame.SearchEntryDropDown, is NIL -- the
----     name appears once in their whole addon, at that call site, and is never
----     assigned. MenuUtil substitutes GetAppropriateTopLevelParent()
----     (MenuUtil.lua:152-154). That matters: a real frame there would have been
----     on a window this one replaces and closes, and the menu polls
----     ownerRegion:IsVisible() and closes itself when that goes false
----     (Menu.lua:2504-2511).
----
---- THE COST, stated rather than hidden: the menu is built in OUR tainted stack,
---- and their SetEnabled checks only that leaderName is non-nil (:961), not that
---- it is READABLE. So in chat-messaging lockdown -- a dungeon, a raid, a
---- restricted map -- clicking Send Message (which string.formats the name,
---- ChatFrameUtil.lua:374) or Group Invite (SecretArguments =
---- "AllowedWhenUntainted") will error. Building our own menu was the only way
---- to disable those two, and it was not worth a parallel menu to do it. If it
---- proves annoying, a canaccessvalue guard here that refuses to open is the
---- smaller fix.
+--- AND NOT BLIZZARD'S MENU SYSTEM EITHER (T273): MenuUtil.CreateContextMenu is
+--- one manager for the whole game, and opened from here it left our taint in
+--- the menus the game opens next -- the Damage Meter's, a party member's right
+--- click -- which then errored on every click in a dungeon, where values are
+--- secret (Menu.lua:2023, DamageMeterEntry.lua:535). Q.PopupMenu (PopupMenu.lua)
+--- is made of this addon's own frames.
 local function ShowRowMenu(row)
-	-- CreateSearchEntryMenu is a method on LFGBrowseFrame, which lives in the
-	-- LoadOnDemand Group Finder.
-	--
-	-- UNREACHABLE BY CONSTRUCTION, and kept anyway: a row can only exist if
-	-- LFGBrowseSearchEntryTemplate did, and that template is in the same addon
-	-- -- so by the time anything can be right-clicked, LFGBrowseFrame is there.
-	-- Removing it fails no example, and that is said here rather than left for
-	-- someone to discover. It stays because "every LFG frame access is behind
-	-- an IsAddOnLoaded guard" is a rule worth being boring about, and because
-	-- the day the list stops using their row template is the day this stops
-	-- being dead.
+	-- The helpers and the labels belong to the LoadOnDemand Group Finder; a row
+	-- can only exist once its template did, but every LFG access stays behind
+	-- this guard (the rule, not a need).
 	if not C_AddOns.IsAddOnLoaded("Blizzard_GroupFinder_VanillaStyle") then
 		return
 	end
+	local resultID = row.resultID
+	local info = resultID and C_LFGList.GetSearchResultInfo(resultID)
+	if info == nil then
+		return
+	end
+	local leaderName = info.leaderName
+	local readable = LFGF.Readable(leaderName, nil)
+	local inviteText, inviteFunc = LFGBrowseUtil_GetInviteActionForResult(resultID)
 
-	-- No nil-result guard here on purpose: theirs does it (Browse.lua:1004-1006),
-	-- unlike their tooltip builder, which is why that one needed wrapping.
-	LFGBrowseFrame:CreateSearchEntryMenu(row)
+	Q.PopupMenu.OpenContextMenu(row, function(_, rootDescription)
+		rootDescription:CreateTitle(readable or UNKNOWN or "?")
+
+		local sendMessage = rootDescription:CreateButton(SEND_MESSAGE or "Envoyer un message", function()
+			if readable then Quintessence.Whisper(readable) end
+		end)
+		sendMessage:SetEnabled(readable ~= nil)
+
+		local invite = rootDescription:CreateButton(inviteText or GROUP_INVITE or "Inviter", function()
+			if readable and not InCombatLockdown() then Quintessence.Invite(readable) end
+		end)
+		invite:SetEnabled(inviteFunc ~= nil and readable ~= nil)
+
+		rootDescription:CreateButton(LFG_LIST_REPORT_GROUP_FOR or "Signaler", function()
+			LFGBrowseUtil_ReportListing(resultID, leaderName)
+		end)
+		rootDescription:CreateButton(REPORT_GROUP_FINDER_ADVERTISEMENT or "Signaler l'annonce", function()
+			LFGBrowseUtil_ReportAdvertisement(resultID, leaderName)
+		end)
+	end)
 end
+
+LFGF.ShowListingMenu = ShowRowMenu -- (tests)
 
 --- Take Blizzard's wiring off a row we borrowed the template from.
 ---
@@ -979,8 +997,8 @@ local function DetachBlizzardScripts(row)
 	row:SetScript("OnEvent", nil)
 
 	-- Theirs drives LFGBrowseFrame's selection (Browse.lua:522), which is their
-	-- window's state. Ours opens their MENU and nothing else -- see
-	-- ShowRowMenu, and note left-click still has no behaviour of ours.
+	-- window's state. Ours opens OUR menu with their actions and nothing else --
+	-- see ShowRowMenu, and note left-click still has no behaviour of ours.
 	row:SetScript("OnClick", function(self, button)
 		-- Browse.lua:516-518, kept verbatim in effect. A delisted listing is
 		-- already gone, and without the hasSelf half the player is offered the
