@@ -1,6 +1,6 @@
 local addonName, Q = ...
 -- Nom réel du dossier installé (ex. « Quinte-craft » cloné depuis GitHub) : ADDON_LOADED le renvoie tel quel.
-Q.name, Q.version, Q.revision = addonName or 'quinte-craft', '0.18.4', 0
+Q.name, Q.version, Q.revision = addonName or 'quinte-craft', '0.19.0', 0
 Q.debug = { errors = {}, scans = 0, changes = 0, slow = {} }
 function Q.Call(fn, ...)
     if type(fn) ~= 'function' then return false end
@@ -94,8 +94,9 @@ function Q.Init()
     if Q.ResetBeforeLaunch then Q.ResetBeforeLaunch(QuinteCraftDB) end
     -- WoW Forever : fiche enregistrée avant 1.3.0 sous « Prénom-Royaume » → « Prénom Nom-Royaume », ou sous
     -- « Prénom Nom- » pendant que le jeu cachait le royaume : métiers réunis, le plus récent de chacun gardé
-    -- Noms des métiers ramenés au français (« Cooking » → « Cuisine », doublons réunis), Poisons retiré
-    for _, c in pairs(QuinteCraftDB.characters) do Q.NormalizeProfessions(c) end
+    -- Noms des métiers ramenés au français (« Cooking » → « Cuisine », doublons réunis), Poisons retiré ; catégories
+    -- d'un client anglais aussi (« Glove Enchants » → « Enchantements de gants », T309)
+    for _, c in pairs(QuinteCraftDB.characters) do Q.NormalizeProfessions(c); Q.NormalizeCategories(c) end
     Quintessence.MigrateSelf(QuinteCraftDB.characters, function(c) c.name = Quintessence.PlayerName() end, Q.MergeSelf)
     Q.ready = true
     Q.Run('synchro', Q.SyncInit)

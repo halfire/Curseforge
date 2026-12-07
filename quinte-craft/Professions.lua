@@ -41,12 +41,13 @@ local function addReagent(list, item, count, name)
     if not item or item < 1 or item % 1 ~= 0 or not count or count < 1 or count % 1 ~= 0 or #list >= MAX_REAGENTS then return end
     list[#list + 1] = { item = item, count = count, name = type(name) == 'string' and name ~= '' and #name <= 100 and name or nil }
 end
--- API moderne : nom de la catégorie du métier en jeu (C_TradeSkillUI.GetCategoryInfo).
+-- API moderne : nom de la catégorie du métier en jeu (C_TradeSkillUI.GetCategoryInfo), rangé en français
+-- (un client anglais donne « Glove Enchants » : « Enchantements de gants », T309).
 local function modernCategory(api, categoryID)
     if type(categoryID) ~= 'number' or type(api.GetCategoryInfo) ~= 'function' then return nil end
     local ok, cat = Q.Call(api.GetCategoryInfo, categoryID)
     if ok and type(cat) == 'table' and type(cat.name) == 'string' and cat.name ~= '' and #cat.name <= 100 then
-        return cat.name
+        return Q.CategoryName(cat.name)
     end
     return nil
 end
@@ -148,7 +149,7 @@ local function legacy(scanMode)
         else valid,recipeName,kind = Q.Call(GetTradeSkillInfo,i) end
         if valid and recipeName and kind == 'header' then
             if recipeName ~= '' and #recipeName <= 100 and recipeName ~= 'Category' then
-                currentCategory = recipeName
+                currentCategory = Q.CategoryName(recipeName)
             end
         elseif valid and recipeName and kind ~= 'header' then
             local itemOK,itemLink = Q.Call(craft and GetCraftItemLink or GetTradeSkillItemLink,i)

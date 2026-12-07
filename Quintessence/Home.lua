@@ -102,7 +102,7 @@ function H.Collect(quiet)
     local out = { alerts = {}, todo = {}, tiles = {}, lines = {} }
     local function add(id, r)
         if type(r) ~= 'table' then return end
-        if type(r.alert) == 'table' and type(r.alert.text) == 'string' then out.alerts[#out.alerts + 1] = r.alert end
+        if type(r.alert) == 'table' and type(r.alert.text) == 'string' then r.alert.module = r.alert.module or id; out.alerts[#out.alerts + 1] = r.alert end
         if type(r.main) == 'table' and type(r.main.title) == 'string' and not out.main then out.main = r.main; r.main.module = id end
         if type(r.todo) == 'table' then
             for _, t in ipairs(r.todo) do

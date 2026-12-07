@@ -1,14 +1,14 @@
 {
- "version": "1.52.23",
+ "version": "1.52.28",
  "channel": "release",
  "addons": [
   [
    "Quintessence",
-   "1.52.23"
+   "1.52.28"
   ],
   [
    "quinte-craft",
-   "0.18.4"
+   "0.19.0"
   ],
   [
    "quinte-caract",
@@ -35,5 +35,5 @@
    "0.6.0"
   ]
  ],
- "validated_beta_sha256": "681c4075418d042fe8bd978ecdf223e553eb200ef385f5e38d23eec597b71529"
+ "validated_beta_sha256": "c22996894cc8d65d915558d367ab98a5112941a7fc88e9f7335b608d45c1ebdb"
 }

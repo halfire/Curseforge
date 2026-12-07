@@ -12,6 +12,10 @@ T83 : projet CurseForge 1786751, variable GitHub CF_PROJECT_ID. Le workflow acce
 
 Déploiement vérifié le 12 novembre 2026 : [Pack CurseForge #44](https://github.com/halfire/Curseforge/actions/runs/43320808953) réussi (commit 178c476). Release 1.44.3 reçue par le projet 1786751, fichier 9582601, client Forever 1.60.1. Statut initial CurseForge « Processing » ; approbation de modération distincte. Les futurs changements de pack.json Release sur main déclenchent le même envoi.
 
+Édition 1.52.28 (T313, 7 décembre 2026) : une seule catégorie française par pièce dans Craft (clients anglais compris),
+notifications limitées aux commandes d'artisanat (et aux raids, absents de cette édition). Mêmes huit addons membres,
+toujours sans Événements.
+
 Édition 1.52.23 (T301, 3 décembre 2026) : chat de WoW laissé intact (Chuchoter et Maj+clic écrivent un lien), menus de
 l'addon dans le Cherche-groupe et le moteur de voyage (PopupMenu.lua), fenêtre rouverte sur la même page, quêtes en commun
 dans l'accueil. Mêmes huit addons membres.

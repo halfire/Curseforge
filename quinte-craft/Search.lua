@@ -19,45 +19,54 @@ local function fold(value)
 end
 Q.Fold=fold
 
--- Catégories officielles des métiers en jeu (complétées par les en-têtes exacts lus via C_TradeSkillUI.GetCategoryInfo / GetTradeSkillInfo)
-Q.PROFESSION_CATEGORIES = {
-    enchanting = {
-        'Bottes', 'Bracelets', 'Cape', 'Gants', 'Plastron', 'Bouclier',
-        'Arme', 'Arme 2M', 'Baguettes', 'Huiles', 'Matériaux', 'Autre',
-    },
-    alchemy = {
-        'Élixirs', 'Flacons', 'Potions', 'Potions de soins et de mana',
-        'Potions de protection', 'Transmutations', 'Huiles',
-    },
-    blacksmithing = {
-        'Modifications d\'armes', 'Heaumes', 'Épaulières', 'Cuirasses', 'Bracelets',
-        'Gantelets', 'Ceintures', 'Jambières', 'Bottes', 'Boucliers',
-        'Dagues', 'Haches à une main', 'Haches à deux mains',
-        'Masses à une main', 'Masses à deux mains',
-        'Épées à une main', 'Épées à deux mains', 'Armes d\'hast', 'Matériaux',
-    },
-    tailoring = {
-        'Sacs', 'Chapeaux', 'Épaulières', 'Robes et tuniques', 'Bracelets',
-        'Gants', 'Ceintures', 'Pantalons', 'Bottes', 'Capes', 'Chemises', 'Matériaux',
-    },
-    leatherworking = {
-        'Renforts d\'armure', 'Sacs et carquois', 'Casques', 'Épaulières',
-        'Cuirasses', 'Bracelets', 'Gants', 'Ceintures', 'Pantalons', 'Bottes', 'Capes', 'Matériaux',
-    },
-    engineering = {
-        'Explosifs', 'Lunettes', 'Armes à feu et arcs', 'Lunettes de visée',
-        'Munitions', 'Bijoux', 'Appareils', 'Pièces',
-    },
-    cooking = {
-        'Viandes', 'Poissons', 'Boissons', 'Desserts et pains',
-    },
-    firstaid = {
-        'Bandages', 'Antivenins',
-    },
-    mining = {
-        'Fonte',
-    },
-}
+-- Catégories de chaque métier dans l'ordre du jeu (Q.PROFESSION_CATEGORIES) et leurs noms anglais (Q.CATEGORY_FR) :
+-- Categories.lua, généré depuis la table du client WoW Forever (scripts/make_categories.py).
+
+-- Clé de comparaison d'une catégorie : minuscules, apostrophe droite (« Robes and vests », « Fisherman's Delights »).
+local function categoryKey(value)
+    return (value:gsub('\226\128\153', "'"):gsub('[A-Z]', string.lower))
+end
+local categoryCache, categoryCount, categoryLoose = {}, 0, nil
+--- Nom rangé d'une catégorie de métier : le nom français du jeu (T309). Un membre au client anglais relève ses recettes
+--- sous « Glove Enchants » ; reçues telles quelles par la synchro, elles faisaient une seconde catégorie à côté
+--- d'« Enchantements de gants ». Catégorie inconnue : telle quelle.
+function Q.CategoryName(category)
+    if type(category) ~= 'string' or category == '' then return category end
+    local known = categoryCache[category]
+    if known then return known end
+    local french = Q.CATEGORY_FR and Q.CATEGORY_FR[category]
+    if not french then
+        if not categoryLoose then
+            categoryLoose = {}
+            for english, name in pairs(Q.CATEGORY_FR or {}) do
+                categoryLoose[categoryKey(english)] = name; categoryLoose[categoryKey(name)] = name
+            end
+            for _, list in pairs(Q.PROFESSION_CATEGORIES or {}) do
+                for _, name in ipairs(list) do categoryLoose[categoryKey(name)] = name end
+            end
+        end
+        french = categoryLoose[categoryKey(category)] or category
+    end
+    -- (mémoire bornée : les catégories viennent aussi des autres membres)
+    if categoryCount < 1000 then categoryCache[category] = french; categoryCount = categoryCount + 1 end
+    return french
+end
+--- Catégories d'une fiche ramenées à leur nom français (données sauvées ou reçues avant T309). Rend true si elle a changé.
+function Q.NormalizeCategories(c)
+    if type(c) ~= 'table' or type(c.professions) ~= 'table' then return false end
+    local changed = false
+    for _, p in pairs(c.professions) do
+        if type(p) == 'table' and type(p.recipes) == 'table' then
+            for _, r in ipairs(p.recipes) do
+                if type(r) == 'table' and type(r.category) == 'string' then
+                    local french = Q.CategoryName(r.category)
+                    if french ~= r.category then r.category = french; changed = true end
+                end
+            end
+        end
+    end
+    return changed
+end
 
 local function hasAny(s, words)
     for i = 1, #words do
@@ -138,35 +147,42 @@ end
 --- sinon catégorie officielle du métier déduite du nom et de l'emplacement d'objet).
 function Q.CategorizeRecipe(profession, name, itemID, explicitCategory)
     if type(explicitCategory) == 'string' and explicitCategory ~= '' and explicitCategory ~= 'Category' then
-        return explicitCategory, ''
+        return Q.CategoryName(explicitCategory), ''
     end
     local pkey = Q.ProfessionKey(profession)
     local s = fold(name or '')
     local loc = itemEquipLoc(itemID)
 
     if pkey == 'enchanting' then
-        if hasAny(s, { 'bouclier', 'shield', 'main gauche', 'off-hand' }) then
-            return 'Bouclier', 'bouclier shield main gauche'
-        elseif hasAny(s, { 'plastron', 'torse', 'chest' }) then
-            return 'Plastron', 'plastron torse chest'
-        elseif hasAny(s, { 'bracelet', 'poignet', 'bracer', 'wrist' }) then
-            return 'Bracelets', 'bracelets poignets bracer wrist'
-        elseif hasAny(s, { 'gant', 'mains', 'glove', 'hands' }) then
-            return 'Gants', 'gants mains gloves hands'
-        elseif hasAny(s, { 'botte', 'pied', 'chaussure', 'boot', 'feet' }) then
-            return 'Bottes', 'bottes pieds chaussures boots feet'
-        elseif hasAny(s, { 'cape', 'dos', 'manteau', 'cloak', 'back' }) then
-            return 'Cape', 'cape dos manteau cloak back'
-        elseif hasAny(s, { 'arme 2m', 'deux mains', '2h', 'two-hand', 'baton', 'staff' }) then
-            return 'Arme 2M', 'arme 2m deux mains baton'
-        elseif hasAny(s, { 'arme', 'weapon', 'croise', 'crusader', 'flamboyant', 'fiery', 'frisson', 'icy chill', 'siphonnage', 'lifestealing', 'faucon' }) then
-            return 'Arme', 'arme weapon'
+        -- (noms des catégories du jeu, comme celles relevées : une recette sans catégorie ne fait pas une seconde liste)
+        if hasAny(s, { 'batonnet', 'rod' }) then
+            return 'Bâtonnet d’enchantement runiques', 'batonnet rod runique'
+        elseif hasAny(s, { 'huile', 'oil' }) then
+            return 'Huiles de sorcier', 'huile oil'
         elseif hasAny(s, { 'baguette', 'wand' }) then
             return 'Baguettes', 'baguette wand'
-        elseif hasAny(s, { 'huile', 'oil' }) then
-            return 'Huiles', 'huile oil'
-        elseif hasAny(s, { 'batonnet', 'rod', 'poussiere', 'essence', 'eclat', 'cristal', 'cuir enchante', 'thorium enchante', 'dust', 'shard', 'crystal', 'enchanted' }) then
-            return 'Matériaux', 'batonnet rod materiau'
+        elseif hasAny(s, { 'arme 2m', 'deux mains', '2h', 'two-hand' }) then
+            return 'Enchantements d’arme à deux mains', 'arme 2m deux mains'
+        elseif hasAny(s, { 'bouclier', 'shield' }) then
+            return 'Enchantements de bouclier', 'bouclier shield'
+        elseif hasAny(s, { 'main gauche', 'off-hand' }) then
+            return 'Enchantements d’objet en main gauche', 'main gauche off-hand'
+        elseif hasAny(s, { 'plastron', 'torse', 'chest' }) then
+            return 'Enchantements de torse', 'plastron torse chest'
+        elseif hasAny(s, { 'bracelet', 'brassard', 'poignet', 'bracer', 'wrist' }) then
+            return 'Enchantements de brassards', 'bracelets brassards poignets bracer wrist'
+        elseif hasAny(s, { 'gant', 'glove' }) then
+            return 'Enchantements de gants', 'gants mains gloves hands'
+        elseif hasAny(s, { 'botte', 'pied', 'chaussure', 'boot', 'feet' }) then
+            return 'Enchantements de bottes', 'bottes pieds chaussures boots feet'
+        elseif hasAny(s, { 'cape', 'manteau', 'cloak' }) then
+            return 'Enchantements de cape', 'cape dos manteau cloak back'
+        elseif hasAny(s, { 'collier', 'amulette', 'necklace', 'amulet' }) then
+            return 'Enchantements d’amulette', 'collier amulette cou'
+        elseif hasAny(s, { 'arme', 'weapon', 'croise', 'crusader', 'flamboyant', 'fiery', 'frisson', 'icy chill', 'siphonnage', 'lifestealing', 'faucon' }) then
+            return 'Enchantements d’arme', 'arme weapon'
+        elseif hasAny(s, { 'poussiere', 'essence', 'eclat', 'cristal', 'granule', 'cuir enchante', 'thorium enchante', 'dust', 'shard', 'crystal', 'enchanted' }) then
+            return 'Composants', 'composant materiau'
         end
         return 'Autre', 'enchantement'
     elseif pkey == 'alchemy' then

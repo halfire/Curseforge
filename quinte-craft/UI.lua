@@ -70,6 +70,7 @@ function UI.BuildIndex()
                     -- Une seule fiche d'artisan par personnage et métier, partagée par toutes ses recettes (en lecture seule) :
                     -- une table par recette et par artisan faisait 20 000 tables à chaque reconstruction.
                     local who = { key = key, class = c.class, skill = p.skill, maxSkill = p.maxSkill, self = c.source == 'self' }
+                    local at = tonumber(p.updated) or 0
                     for _, r in ipairs(p.recipes) do
                         if type(r) == 'table' then
                             local id = r.spell and (prof .. '|s' .. r.spell) or r.item and (prof .. '|i' .. r.item) or (prof .. '|' .. tostring(r.name))
@@ -79,7 +80,12 @@ function UI.BuildIndex()
                                 byKey[id] = e; bucket.recipes = bucket.recipes + 1
                             end
                             e.name = e.name or r.name
-                            e.rawCategory = e.rawCategory or r.category
+                            -- Catégorie du relevé le plus récent, en français (T309) : avant, celle du premier artisan
+                            -- rencontré, au hasard de l'ordre des fiches (« Glove Enchants » d'un client anglais)
+                            local cat = type(r.category) == 'string' and r.category ~= '' and Q.CategoryName(r.category) or nil
+                            if cat and (not e.rawCategory or at > e.categoryAt or (at == e.categoryAt and cat < e.rawCategory)) then
+                                e.rawCategory, e.categoryAt = cat, at
+                            end
                             e.reagents = e.reagents or (type(r.reagents) == 'table' and #r.reagents > 0 and r.reagents or nil)
                             e.item = e.item or r.item
                             e.crafters[#e.crafters + 1] = who

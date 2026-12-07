@@ -428,16 +428,25 @@ function UI.Crumb() return frame and frame.crumb and frame.crumb:GetText() end
 
 -- Notifications : ce que les modules signalent déjà à l'accueil (bandeaux d'urgence et lignes « À faire »),
 -- rassemblé derrière un seul bouton de l'en-tête et recopié sur le bouton de la minicarte (T223).
+-- Joueur qui n'est pas officier : seulement les raids à venir sans inscription (Événements) et les commandes
+-- d'artisanat reçues (Craft), demande du GM (T311). L'accueil (bandeau SOS, colonne À faire) reste complet.
 local MAX_NOTES = 10
+local MEMBER_NOTES = { event = true, craft = true }
 function UI.Notifications()
     local list, perModule = {}, {}
     if not (Core.Home and Core.Home.Collect) or Core.GuildBlocked() then return list, perModule end
     local ok, data = pcall(Core.Home.Collect, true)
     if not ok or type(data) ~= 'table' then return list, perModule end
-    for _, a in ipairs(data.alerts or {}) do list[#list + 1] = { text = a.text, tone = 'red', action = a.action, module = a.module } end
+    local A = Core.Announce
+    local all = A and A.IsOfficer and A.IsOfficer() == true
+    for _, a in ipairs(data.alerts or {}) do
+        if all or MEMBER_NOTES[a.module] then list[#list + 1] = { text = a.text, tone = 'red', action = a.action, module = a.module } end
+    end
     for _, t in ipairs(data.todo or {}) do
-        list[#list + 1] = { text = t.text, tone = t.tone, action = t.action, module = t.module }
-        if t.module and t.module ~= 'home' then perModule[t.module] = (perModule[t.module] or 0) + 1 end
+        if all or MEMBER_NOTES[t.module] then
+            list[#list + 1] = { text = t.text, tone = t.tone, action = t.action, module = t.module }
+            if t.module and t.module ~= 'home' then perModule[t.module] = (perModule[t.module] or 0) + 1 end
+        end
     end
     return list, perModule
 end

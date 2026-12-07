@@ -82,7 +82,8 @@ local function profession(value,now)
         if row.reagents and #row.reagents>0 then
             reagents={};for i,reagent in ipairs(row.reagents) do reagents[i]={item=reagent.item,count=reagent.count} end
         end
-        result.recipes[#result.recipes+1]={spell=row.spell,item=row.item,name=Q.SpellName(row.spell),category=row.category,reagents=reagents}
+        -- (catégorie d'un client anglais rangée en français, T309)
+        result.recipes[#result.recipes+1]={spell=row.spell,item=row.item,name=Q.SpellName(row.spell),category=Q.CategoryName(row.category),reagents=reagents}
     end
     return result
 end
