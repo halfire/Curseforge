@@ -1,6 +1,6 @@
 local addonName, Q = ...
 -- Nom réel du dossier installé (ex. « Quinte-Caract » cloné depuis GitHub) : ADDON_LOADED le renvoie tel quel.
-Q.name, Q.version = addonName or 'quinte-caract', '0.20.4'
+Q.name, Q.version = addonName or 'quinte-caract', '0.21.1'
 Q.api, Q.errors, Q.pendingItems = {}, {}, {}
 Q.scans, Q.changes, Q.slow = 0, 0, {}
 
@@ -141,12 +141,25 @@ function Q.Schedule()
         end)
     else Q.scheduled = false; Q.Run('instantané', Q.Capture) end
 end
+-- Verrous de raid : le jeu ne les donne qu'après une demande (réponse UPDATE_INSTANCE_INFO, qui relève la fiche).
+-- Après un boss ou une entrée dans un raid déjà commencé, on redemande une fois, quelques secondes plus tard (le temps
+-- que le serveur enregistre le verrou) : avant 0.20.5 la demande n'était faite qu'à la connexion, et un joueur verrouillé
+-- dans la soirée restait « pas tag » pour les officiers jusqu'à sa connexion suivante (T315).
+local function askLockouts()
+    if type(RequestRaidInfo) == 'function' then pcall(RequestRaidInfo) end
+end
+local function askLockoutsSoon()
+    if Q.lockoutsAsked or not (C_Timer and C_Timer.After) then return end
+    Q.lockoutsAsked = true
+    C_Timer.After(8, function() Q.lockoutsAsked = nil; askLockouts() end)
+end
 local frame = CreateFrame('Frame')
 local events = {'ADDON_LOADED', 'PLAYER_LOGIN', 'PLAYER_EQUIPMENT_CHANGED', 'PLAYER_LEVEL_UP',
     'PLAYER_GUILD_UPDATE', 'CHARACTER_POINTS_CHANGED', 'SKILL_LINES_CHANGED', 'PLAYER_LOGOUT',
     'GET_ITEM_INFO_RECEIVED', 'PLAYER_TALENT_UPDATE', 'ACTIVE_TALENT_GROUP_CHANGED',
     'PLAYER_SPECIALIZATION_CHANGED', 'TRAIT_CONFIG_UPDATED', 'TRAIT_CONFIG_LIST_UPDATED',
-    'HONOR_LEVEL_UPDATE', 'PVP_RANK_UPDATE', 'PLAYER_PVP_KILLS_CHANGED', 'PLAYER_REGEN_ENABLED', 'UPDATE_INSTANCE_INFO'}
+    'HONOR_LEVEL_UPDATE', 'PVP_RANK_UPDATE', 'PLAYER_PVP_KILLS_CHANGED', 'PLAYER_REGEN_ENABLED', 'UPDATE_INSTANCE_INFO',
+    'BOSS_KILL', 'ENCOUNTER_END', 'RAID_INSTANCE_WELCOME'}
 for _, event in ipairs(events) do pcall(frame.RegisterEvent, frame, event) end
 -- Initialisation unique : à ADDON_LOADED de cet addon, ou en secours à PLAYER_LOGIN si l'événement a été manqué.
 function Q.Init()
@@ -175,10 +188,10 @@ frame:SetScript('OnEvent', function(_, event, arg)
         if not Q.ready or Q.disabled then return
         elseif event == 'PLAYER_LOGIN' then
             Q.Schedule(); if Q.sync then Q.sync:Start() end
-            -- Verrous de raid : le jeu les donne après une demande (réponse UPDATE_INSTANCE_INFO)
-            if type(RequestRaidInfo) == 'function' then pcall(RequestRaidInfo) end
+            askLockouts()
             if C_Timer and C_Timer.After then C_Timer.After(3, function() Q.Schedule() end) end
         elseif event == 'PLAYER_LOGOUT' then Q.Capture(true)
+        elseif event == 'BOSS_KILL' or event == 'ENCOUNTER_END' or event == 'RAID_INSTANCE_WELCOME' then askLockoutsSoon()
         elseif event == 'GET_ITEM_INFO_RECEIVED' then
             if Q.pendingItems[arg] then Q.Schedule() end
         elseif event == 'PLAYER_GUILD_UPDATE' or event == 'PLAYER_SPECIALIZATION_CHANGED' then

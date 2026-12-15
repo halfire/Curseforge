@@ -1,0 +1,16 @@
+## Interface: 16001, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
+## Title: |cff4a54e8Quintessence|r : Événements
+## Group: Quintessence
+## Notes: Module Quintessence - Calendrier des événements, raids et activités, inscrits, rosters et butins (onglet Événements, /qevent), reliés au site et à Discord. Nécessite l'addon Quintessence.
+## Author: Quintessence
+## Version: 0.18.0
+## SavedVariables: QuinteEventDB, QuinteRaidDB
+## Dependencies: Quintessence
+## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01
+Feed.lua
+Core.lua
+Data.lua
+Loot.lua
+Sync.lua
+GameCalendar.lua
+UI.lua

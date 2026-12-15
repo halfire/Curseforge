@@ -347,6 +347,38 @@ function UI.Select(key)
     if frame and frame:IsVisible() then state.selected = key; renderList(); renderDetails() end
 end
 
+-- Bouton de retour vers le module qui a ouvert la fiche (0.21.0) : { label, action }, oublié quand on quitte la page
+local function setBack(back)
+    state.back = type(back) == 'table' and type(back.action) == 'function' and back or nil
+    if not (frame and frame.back) then return end
+    if state.back then frame.back:SetLabel('‹ ' .. Q.Safe(back.label or 'Retour')) end
+    frame.back:SetShown(state.back ~= nil)
+end
+
+--- Fiche d'un personnage par son nom (« Prénom Nom » ou « Prénom Nom-Royaume ») : clé et fiche, nil s'il n'y en a pas.
+--- Pour les autres modules (Composer de quinte-event) ; la plus récente si le même personnage est rangé sous deux clés.
+function Quintessence.FindSheet(name)
+    if not (Q.ready and type(name) == 'string' and name ~= '') then return nil end
+    local wanted, key, found = Quintessence.CanonicalKey(name), nil, nil
+    for k, c in pairs(QuinteCaractDB.characters) do
+        if type(c) == 'table' and Quintessence.CanonicalKey(k) == wanted
+            and (not found or (c.updated or 0) > (found.updated or 0) or ((c.updated or 0) == (found.updated or 0) and k < key)) then
+            key, found = k, c
+        end
+    end
+    return key, found
+end
+
+--- Ouvre la fiche d'un personnage. back = { label, action } ajoute un bouton de retour. false s'il n'a pas de fiche.
+function Quintessence.ShowSheet(name, back)
+    local key = Quintessence.FindSheet(name)
+    if not key then return false end
+    state.training, state.statistics = false, false
+    UI.Select(key)
+    setBack(back)
+    return true
+end
+
 function UI.OnDataChanged()
     if not frame or not frame:IsVisible() or refreshPending then return end
     refreshPending = true
@@ -381,6 +413,15 @@ local function create(parent)
     frame:EnableMouseWheel(true)
     frame:SetScript('OnMouseWheel', function(_, delta) state.offset = state.offset - delta * 3; Q.Run('défilement', renderList) end)
     frame.count = text(frame, 'GameFontDisableSmall'); frame.count:SetPoint('BOTTOMLEFT', 2, 4)
+    -- Retour au module qui a ouvert la fiche (Quintessence.ShowSheet) : sous la liste, à droite du compte
+    frame.back = S.Button(frame, '‹ Retour', 166, 26, 'primary')
+    frame.back:SetPoint('BOTTOMLEFT', LIST_W - 166, 4)
+    frame.back:SetScript('OnClick', function()
+        local back = state.back
+        setBack(nil)
+        if back then Q.Run('retour', back.action) end
+    end)
+    frame.back:Hide()
 
     local detailsBg = S.Box(frame, S.colors.panel, S.colors.line)
     detailsBg:SetPoint('TOPLEFT', DETAIL_X, 0); detailsBg:SetSize(W - DETAIL_X, H)
@@ -518,6 +559,7 @@ local function create(parent)
     frame.detailsEmpty:SetPoint('TOPLEFT', DETAIL_X + 16, -290); frame.detailsEmpty:SetWidth(DW)
     frame.detailsEmpty:SetText('Aucune fiche pour l\'instant : elles arrivent à la connexion et par la synchro de guilde.')
     frame:SetScript('OnShow', function() Q.Run('fenêtre', UI.Refresh) end)
+    frame:SetScript('OnHide', function() setBack(nil) end)
     frame:Hide()
 end
 
@@ -589,9 +631,12 @@ function Q.Home(now)
             first and 'muted' or 'mint' }
     end
     local n = #myLocks
+    -- Clic (0.21.1, T331) : les raids de la guilde si le module Événements est là, sinon Fiches comme avant
+    local events = Quintessence.modules and Quintessence.modules.event
     return { tile = { title = 'Raids de la semaine', icon = 'Interface\\Icons\\INV_Misc_Key_14', order = 20,
         value = n > 0 and n or 'Libre', label = n > 0 and (n > 1 and 'raids verrouillés' or 'raid verrouillé') or 'aucun verrou cette semaine',
-        lines = lines, hint = 'Clic : ouvrir les fiches et les accès', action = function() Quintessence.UI.Open('caract') end } }
+        lines = lines, hint = events and 'Clic : voir les raids de la guilde' or 'Clic : ouvrir les fiches et les accès',
+        action = function() Quintessence.UI.Open(events and 'event' or 'caract') end } }
 end
 
 -- Onglet « Fiches » de la fenêtre Quintessence

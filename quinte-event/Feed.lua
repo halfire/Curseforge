@@ -1,0 +1,3 @@
+-- Flux des raids envoyé par le site de la guilde.
+-- Ce fichier est remplacé par le programme de synchro (ou par « Flux pour l'addon » sur la page Raids du site),
+-- puis lu au prochain /reload. Laisser tel quel s'il n'y a pas encore de flux.

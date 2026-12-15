@@ -209,10 +209,10 @@ local function finale()
   ..'Bienvenue chez Quintessence, officiellement !')
  label('Par où commencer ?',228,20,S.colors.gold,24,688)
  label('Ta carte se modifie quand tu veux dans l’addon : Réglages > Profil. Tes disponibilités ne t’inscrivent à aucun raid : '
-  ..'inscris-toi à chaque soirée depuis le calendrier.',264,13,nil,24,688)
+  ..'inscris-toi à chaque soirée sur Discord ou sur le site.',264,13,nil,24,688)
  local goals={{'home','Faire le tour de l’addon','L’accueil présente chaque onglet','INV_Misc_Book_09'}}
  local mods=Core.modules or {}
- if mods.event then goals[#goals+1]={'event','Voir les prochains raids','Calendrier et inscriptions','INV_Misc_Head_Dragon_01'} end
+ if mods.event then goals[#goals+1]={'event','Voir les prochains raids','Calendrier et inscrits','INV_Misc_Head_Dragon_01'} end
  if mods.craft then goals[#goals+1]={'craft','Commander un objet','Artisans de la guilde dans Craft','Trade_BlackSmithing'} end
  if mods.group then goals[#goals+1]={'group','Trouver des compagnons','Quêtes et donjons en groupe','INV_Misc_Book_08'} end
  for i,g in ipairs(goals) do

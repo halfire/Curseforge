@@ -5,9 +5,8 @@ import shutil
 import zipfile
 from pathlib import Path
 
-MEMBERS = {'Quintessence', 'quinte-craft', 'quinte-caract', 'quinte-bis', 'quinte-group', 'quinte-map', 'quinte-ban', 'quinte-ride', 'quinte-layer'}
-# Événements (T312) : dans le pack des membres du site (lecture seule), jamais dans l'édition CurseForge
-SITE_ONLY = {'quinte-event'}
+# quinte-event (Événements) : dans l'édition CurseForge aussi depuis T331 (avant : pack des membres du site seulement)
+MEMBERS = {'Quintessence', 'quinte-craft', 'quinte-caract', 'quinte-event', 'quinte-bis', 'quinte-group', 'quinte-map', 'quinte-ban', 'quinte-ride', 'quinte-layer'}
 OFFICER_FILES = {'Quintessence/Announce.lua', 'Quintessence/Officers.lua', 'Quintessence/GuildLog.lua', 'quinte-map/PvPLog.lua'}
 
 
@@ -38,8 +37,8 @@ def promote(workspace, validated_sha256=None):
         raise ValueError('Le pack complet ne correspond pas à la bêta membres validée')
     if validated_sha256 is not None and validated_sha256 != info['sha256']:
         raise ValueError('La bêta disponible diffère de celle validée')
-    # Les bêtas antérieures à quinte-ride (T230) ou à quinte-ban restent promouvables à l'identique.
-    if {a[0] for a in info['addons']} not in ((MEMBERS - {'quinte-layer'}) | SITE_ONLY, MEMBERS, MEMBERS - {'quinte-layer'}, MEMBERS - {'quinte-layer', 'quinte-ride'}, MEMBERS - {'quinte-layer', 'quinte-ride', 'quinte-ban'}):
+    # Composition actuelle ; quinte-layer est retiré des packs depuis T297 (gardé ici pour une reprise éventuelle)
+    if {a[0] for a in info['addons']} not in (MEMBERS, MEMBERS - {'quinte-layer'}):
         raise ValueError('Composition membres inattendue')
     # Préparer CurseForge avant de remplacer les manifestes stables.
     cf = workspace / 'Curseforge'
@@ -47,7 +46,6 @@ def promote(workspace, validated_sha256=None):
         files = {}
         for name in z.namelist():
             if name == 'LISEZMOI.txt' or name.endswith('/') or name in OFFICER_FILES or name.endswith(('/README.md', '/CHANGELOG.md')): continue
-            if name.split('/')[0] in SITE_ONLY: continue
             if name.split('/')[0] not in MEMBERS: raise ValueError('Addon non membre dans CurseForge')
             content = z.read(name)
             if name == 'quinte-caract/StatisticsPrivacy.lua':
@@ -65,8 +63,7 @@ def promote(workspace, validated_sha256=None):
             dest = cf / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(content)
-    cf_addons = [a for a in info['addons'] if a[0] not in SITE_ONLY]
-    (cf / 'pack.json').write_text(json.dumps({'version': info['version'], 'channel': 'release', 'addons': cf_addons, 'validated_beta_sha256': info['sha256']}, ensure_ascii=False, indent=1) + '\n')
+    (cf / 'pack.json').write_text(json.dumps({'version': info['version'], 'channel': 'release', 'addons': info['addons'], 'validated_beta_sha256': info['sha256']}, ensure_ascii=False, indent=1) + '\n')
     for dest, (manifest, source) in zip(destinations, packs):
         dest.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, dest / source.name)
