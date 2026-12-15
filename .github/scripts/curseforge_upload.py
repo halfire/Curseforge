@@ -21,7 +21,9 @@ import uuid
 import zipfile
 from pathlib import Path
 
-MEMBER_ADDONS = {'Quintessence', 'quinte-craft', 'quinte-caract', 'quinte-bis', 'quinte-group', 'quinte-map', 'quinte-ban', 'quinte-ride'}
+MEMBER_ADDONS = {'Quintessence', 'quinte-craft', 'quinte-caract', 'quinte-event', 'quinte-bis', 'quinte-group', 'quinte-map', 'quinte-ban', 'quinte-ride'}
+# Éditions publiées avant T331 (1.52.28 et avant) : sans Événements
+BEFORE_EVENTS = MEMBER_ADDONS - {'quinte-event'}
 OFFICER_FILES = {'Announce.lua', 'Officers.lua', 'GuildLog.lua', 'PvPLog.lua'}
 
 USER_AGENT = 'quintessence-pack-upload'
@@ -43,8 +45,9 @@ def request(base, token, path, data=None, content_type=None):
 
 def build_zip(folder, addons):
     """ZIP des seuls dossiers d'addons listés dans pack.json."""
-    if {name for name, _ in addons} != MEMBER_ADDONS or len(addons) != len(MEMBER_ADDONS):
-        raise SystemExit('CurseForge accepte uniquement les huit addons membres, dont quinte-ban et quinte-ride.')
+    names = {name for name, _ in addons}
+    if names not in (MEMBER_ADDONS, BEFORE_EVENTS) or len(addons) != len(names):
+        raise SystemExit('CurseForge accepte uniquement les neuf addons membres, dont quinte-event, quinte-ban et quinte-ride.')
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as target:
         for name, _ in addons:

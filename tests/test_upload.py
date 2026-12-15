@@ -28,6 +28,10 @@ class Upload(unittest.TestCase):
                 (root/a).mkdir();(root/a/f'{a}.toc').write_text('## Version: 1.2.3')
             self.assertTrue(m.build_zip(root,rows).startswith(b'PK'))
             with self.assertRaises(SystemExit):m.build_zip(root,rows+[['quinte-recrut','1.0.0']])
+            # Événements (T331) : accepté ; les éditions d'avant, sans lui, aussi ; tout autre manque est refusé
+            self.assertIn('quinte-event',m.MEMBER_ADDONS)
+            self.assertTrue(m.build_zip(root,[r for r in rows if r[0]!='quinte-event']).startswith(b'PK'))
+            with self.assertRaises(SystemExit):m.build_zip(root,[r for r in rows if r[0]!='quinte-craft'])
             (root/'Quintessence/Officers.lua').write_text('interdit')
             with self.assertRaises(SystemExit):m.build_zip(root,rows)
 if __name__=='__main__':unittest.main()

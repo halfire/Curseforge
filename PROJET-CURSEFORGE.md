@@ -19,6 +19,7 @@ Quintessence rassemble les outils d’entraide des membres de notre guilde PvE d
 
 - **Craft** : consulter les métiers, les recettes connues et leurs composants ; retrouver un artisan de la guilde.
 - **Fiches** : consulter les personnages, leur équipement, leurs métiers et leurs accès aux raids et donjons.
+- **Événements** : voir les raids et les activités de la guilde, les inscrits et sa propre inscription (on s’inscrit sur Discord ou sur le site).
 - **BiS et butins** : préparer ses besoins, explorer les butins et les plans de donjons.
 - **Donjons & Quêtes** : retrouver les quêtes de donjon et préparer une sortie avec les compagnons de guilde.
 - **SOS et PvP** : signaler une difficulté et consulter les objectifs PvP de la guilde.
