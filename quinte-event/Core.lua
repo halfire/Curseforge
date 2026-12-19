@@ -1,6 +1,6 @@
 local addonName, Q = ...
 -- quinte-event : calendrier des événements, raids et activités de la guilde, inscrits et rosters, butins (brique de la suite Quintessence).
-Q.name, Q.version, Q.revision = addonName or 'quinte-event', '0.18.0', 0
+Q.name, Q.version, Q.revision = addonName or 'quinte-event', '0.19.0', 0
 Q.debug = { errors = {}, slow = {} }
 
 function Q.Call(fn, ...)

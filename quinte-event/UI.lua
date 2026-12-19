@@ -1,6 +1,6 @@
 local _, Q = ...
 --[[
-  Onglet « Calendrier » : deux listes (raids, activités) avec l'inscription du personnage connecté (lecture seule depuis
+  Onglet « Calendrier » : trois listes (raids, raids facultatifs, activités) avec l'inscription du personnage connecté (lecture seule depuis
   0.18.0 : on s'inscrit sur Discord ou sur le site), composition par rôle, rosters (un onglet par roster, appelé groupe
   avant 0.11.0) ; Raid Leaders seulement (« RL » dans la note d'officier, Q.IsRaidLeader, 0.18.0) : vue « Composer »
   (rosters, décompte des rôles et des places, remplissage automatique) et calendrier du jeu (0.8.0, 0.11.0).
@@ -18,6 +18,7 @@ local DW = W - DETAIL_X - 32                     -- 670 : contenu du détail
 local BTN_W = math.floor((DW - 16) / 3)
 local EMPTY = {
     raid = 'Aucun raid à venir.\nIls sont créés sur le site et arrivent en jeu par la synchro.',
+    optional = 'Aucun raid facultatif à venir.\nCe sont les raids prévus pour 10 joueurs ou moins : viens si tu veux, rien d\'obligatoire.',
     activity = 'Aucune activité à venir.\nSorties PvP, soirées donjons, leveling : créées sur le site.',
 }
 local ROSTER_LINES = 17
@@ -87,7 +88,7 @@ end
 
 local frame
 -- view : 'all' (tous les inscrits de l'événement général), 1 à 3 (un roster) ou 'assign' (vue « Composer », Raid Leaders)
-local state = { kind = 'raid', selected = nil, offset = 0, raids = {}, view = 'all', assignOffset = 0 }
+local state = { tab = 'raid', selected = nil, offset = 0, raids = {}, view = 'all', assignOffset = 0 }
 local refreshPending = false
 local ASSIGN_ROWS = 13
 local ASSIGN_TOP = 58 -- décompte des rosters et boutons au-dessus des lignes
@@ -250,7 +251,7 @@ local function renderDetails()
     if state.view == 'assign' and not leader then state.view = 'all' end
     if type(state.view) == 'number' and state.view > count then state.view = 'all' end
     d.title:SetText(raid.title)
-    d.meta:SetText((raid.instanceName or raid.instance or '') .. ' · ' .. Q.FormatDate(raid.startsAt) .. ' · '
+    d.meta:SetText((Q.IsOptional(raid) and ('|c' .. Quintessence.Style.hex.mint .. 'Raid facultatif|r · ') or '') .. (raid.instanceName or raid.instance or '') .. ' · ' .. Q.FormatDate(raid.startsAt) .. ' · '
         .. roster.confirmed .. '/' .. raid.size .. ' inscrits' .. (count > 0 and (' · ' .. count .. ' roster' .. (count > 1 and 's' or '')) or '')
         .. (closed and ' · |c' .. Quintessence.Style.hex.red .. 'fermé|r' or ''))
     d.description:SetText(raid.description or '')
@@ -319,7 +320,7 @@ local function renderList()
             row:Show()
         else row:Hide() end
     end
-    frame.empty:SetText(EMPTY[state.kind])
+    frame.empty:SetText(EMPTY[state.tab])
     frame.empty:SetShown(#raids == 0)
     frame.feed:SetText(QuinteEventDB.feedGenerated and ('Liste du site du ' .. date('%d/%m à %H:%M', QuinteEventDB.feedGenerated))
         or 'Aucune liste reçue du site : elle arrive par un officier connecté.')
@@ -327,13 +328,13 @@ end
 
 function UI.Refresh()
     if not frame or not frame:IsVisible() then return end
-    state.raids = Q.UpcomingRaids(state.kind)
-    for kind, tab in pairs(frame.tabs) do
-        tab:SetLabel(Q.KIND_LABELS[kind] .. ' (' .. #Q.UpcomingRaids(kind) .. ')')
-        tab:SetActive(state.kind == kind)
+    state.raids = Q.UpcomingRaids(state.tab)
+    for key, button in pairs(frame.tabs) do
+        button:SetLabel(Q.TAB_LABELS[key] .. ' (' .. #Q.UpcomingRaids(key) .. ')')
+        button:SetActive(state.tab == key)
     end
     local current = state.selected and QuinteEventDB.raids[state.selected]
-    if not current or Q.KindOf(current) ~= state.kind then state.selected = nil end
+    if not current or Q.TabOf(current) ~= state.tab then state.selected = nil end
     if not state.selected and state.raids[1] then state.selected = state.raids[1].id end
     renderList(); renderDetails()
 end
@@ -349,16 +350,18 @@ local function create(parent)
     frame = CreateFrame('Frame', nil, parent)
     frame:SetAllPoints(parent)
 
-    -- Deux onglets au-dessus de la liste : raids et activités
+    -- Trois onglets au-dessus de la liste (0.19.0 : raids facultatifs à part), sur sa largeur
     frame.tabs = {}
-    for i, kind in ipairs({ 'raid', 'activity' }) do
-        local tab = S.Button(frame, Q.KIND_LABELS[kind], 134, 26, 'ghost')
-        tab:SetPoint('TOPLEFT', (i - 1) * 142, 0)
-        tab:SetScript('OnClick', function()
-            state.kind, state.selected, state.offset = kind, nil, 0
+    local tabGap = 6
+    local tabW = math.floor((LIST_W - (#Q.TABS - 1) * tabGap) / #Q.TABS)
+    for i, key in ipairs(Q.TABS) do
+        local button = S.Button(frame, Q.TAB_LABELS[key], tabW, 26, 'ghost')
+        button:SetPoint('TOPLEFT', (i - 1) * (tabW + tabGap), 0)
+        button:SetScript('OnClick', function()
+            state.tab, state.selected, state.offset = key, nil, 0
             Q.Run('onglet', UI.Refresh)
         end)
-        frame.tabs[kind] = tab
+        frame.tabs[key] = button
     end
     local listBg = S.Box(frame, S.colors.panel, S.colors.line)
     listBg:SetPoint('TOPLEFT', 0, -34); listBg:SetSize(LIST_W, LIST_ROWS * LIST_H + 10)
@@ -547,7 +550,7 @@ function UI.Show(raidId, viewKey)
     -- (0.18.0) l'onglet suit l'événement : une activité ouverte depuis l'accueil tombait sur le premier raid
     local raid = raidId and QuinteEventDB.raids[raidId]
     if raid then
-        if state.kind ~= Q.KindOf(raid) then state.kind, state.offset = Q.KindOf(raid), 0 end
+        if state.tab ~= Q.TabOf(raid) then state.tab, state.offset = Q.TabOf(raid), 0 end
         state.selected = raidId
     end
     if viewKey then state.view, state.assignOffset = viewKey, 0 end
@@ -615,6 +618,7 @@ function Q.Home(now)
             lines[#lines + 1] = { g > 0 and ('Ton roster : roster ' .. g) or 'Pas encore dans un roster', g > 0 and 'text' or 'muted' }
         end
     elseif Q.IsClosed(raid) then lines[#lines + 1] = { 'Inscriptions fermées', 'muted' }
+    elseif Q.IsOptional(raid) then lines[#lines + 1] = { 'Tu n’es pas inscrit (raid facultatif, viens si tu veux)', 'muted' }
     else lines[#lines + 1] = { 'Tu n’es pas encore inscrit', 'red' } end
     local until_ = Q.KindOf(raid) == 'raid' and lockedUntil(raid, now)
     if until_ then
@@ -633,18 +637,18 @@ function Q.Home(now)
     end
     for i = 2, math.min(3, #raids) do
         local nextRaid = raids[i]
-        lines[#lines + 1] = { 'Ensuite : ' .. Q.Safe(nextRaid.title) .. ', ' .. Q.WhenText(nextRaid.startsAt, now)
+        lines[#lines + 1] = { 'Ensuite : ' .. Q.Safe(nextRaid.title) .. (Q.IsOptional(nextRaid) and ' (facultatif)' or '') .. ', ' .. Q.WhenText(nextRaid.startsAt, now)
             .. (Q.MySignup(nextRaid.id) and ' (inscrit)' or ''), 'muted' }
     end
-    out.main = { kicker = Q.KindOf(raid) == 'raid' and 'Prochain raid' or 'Prochain événement', title = Q.Safe(raid.title),
+    out.main = { kicker = Q.IsOptional(raid) and 'Prochain raid facultatif' or Q.KindOf(raid) == 'raid' and 'Prochain raid' or 'Prochain événement', title = Q.Safe(raid.title),
         lines = lines, hint = 'Clic : voir l’événement · inscription sur Discord ou le site',
         action = openRaid(raid.id) }
-    -- À faire : événements des 7 prochains jours sans inscription (rouge dans les 48 h)
+    -- À faire : événements des 7 prochains jours sans inscription (rouge dans les 48 h, jamais pour un raid facultatif)
     for _, e in ipairs(raids) do
         if #out.todo >= 3 then break end
         if e.startsAt > now and e.startsAt < now + 7 * 86400 and not Q.IsClosed(e) and not Q.MySignup(e.id) then
-            out.todo[#out.todo + 1] = { text = 'Pas inscrit : ' .. Q.Safe(e.title) .. ', ' .. Q.WhenText(e.startsAt, now),
-                tone = e.startsAt < now + 48 * 3600 and 'red' or 'gold', order = 10, action = openRaid(e.id) }
+            out.todo[#out.todo + 1] = { text = 'Pas inscrit : ' .. Q.Safe(e.title) .. (Q.IsOptional(e) and ' (facultatif)' or '') .. ', ' .. Q.WhenText(e.startsAt, now),
+                tone = e.startsAt < now + 48 * 3600 and not Q.IsOptional(e) and 'red' or 'gold', order = 10, action = openRaid(e.id) }
         end
     end
     return out
@@ -660,7 +664,7 @@ Quintessence:RegisterModule({
         if not Q.ready then return nil end
         local raids = Q.UpcomingRaids()
         local nextRaid = raids[1]
-        return #Q.UpcomingRaids('raid') .. ' raid(s), ' .. #Q.UpcomingRaids('activity') .. ' activité(s)' .. (nextRaid and (' · prochain : ' .. Q.Safe(nextRaid.title) .. ', ' .. Q.FormatDate(nextRaid.startsAt)
+        return #Q.UpcomingRaids('raid') .. ' raid(s), ' .. #Q.UpcomingRaids('optional') .. ' facultatif(s), ' .. #Q.UpcomingRaids('activity') .. ' activité(s)' .. (nextRaid and (' · prochain : ' .. Q.Safe(nextRaid.title) .. ', ' .. Q.FormatDate(nextRaid.startsAt)
             .. (Q.MySignup(nextRaid.id) and '' or ' |cffe8a33d(non inscrit)|r')) or '')
     end,
 })

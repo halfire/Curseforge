@@ -12,6 +12,9 @@ T83 : projet CurseForge 1786751, variable GitHub CF_PROJECT_ID. Le workflow acce
 
 Déploiement vérifié le 12 novembre 2026 : [Pack CurseForge #44](https://github.com/halfire/Curseforge/actions/runs/43320808953) réussi (commit 178c476). Release 1.44.3 reçue par le projet 1786751, fichier 9582601, client Forever 1.60.1. Statut initial CurseForge « Processing » ; approbation de modération distincte. Les futurs changements de pack.json Release sur main déclenchent le même envoi.
 
+Édition 1.52.36 (T334, 19 décembre 2026) : dans Événements, les raids prévus pour 10 joueurs ou moins ont leur onglet
+« Facultatifs », entre Raids et Activités. Mêmes neuf addons membres.
+
 Édition 1.52.35 (T332, 15 décembre 2026) : **Événements** rejoint l'édition (neuf addons membres) : raids, activités,
 inscrits et sa propre inscription, en lecture ; inscription sur Discord ou sur le site. Sur l'accueil, « Raids de la
 semaine » ouvre les raids. « Composer » n'apparaît qu'avec « RL » dans la note d'officier.

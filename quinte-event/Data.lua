@@ -38,13 +38,24 @@ Q.CLASS_ROLES = {
 local SOURCES = { game = true, site = true, discord = true }
 -- Instances de raid connues du site ; tout le reste est une activité (même règle que event_kind() côté site)
 Q.RAID_INSTANCES = { ONY = true, HYJAL = true, BARROW = true, MC = true, BWL = true, ZG = true, AQ20 = true, AQ40 = true, NAXX = true }
-Q.KIND_LABELS = { raid = 'Raids', activity = 'Activités' }
 Q.MAX_GROUPS = 3
 
 function Q.KindOf(raid)
     if raid.kind == 'raid' or raid.kind == 'activity' then return raid.kind end
     return Q.RAID_INSTANCES[raid.instance or ''] and 'raid' or 'activity'
 end
+
+-- Raid facultatif (0.19.0) : raid prévu pour 10 joueurs ou moins. Même règle que raid_is_optional() du site (game.php) :
+-- les changer ensemble. Il reste un raid (calendrier du jeu, verrou) ; seul son onglet change.
+Q.OPTIONAL_SIZE = 10
+Q.TABS = { 'raid', 'optional', 'activity' }
+Q.TAB_LABELS = { raid = 'Raids', optional = 'Facultatifs', activity = 'Activités' }
+function Q.IsOptional(raid)
+    local size = tonumber(raid.size) or 0
+    return Q.KindOf(raid) == 'raid' and size > 0 and size <= Q.OPTIONAL_SIZE
+end
+--- Onglet du calendrier d'un événement : "raid", "optional" ou "activity".
+function Q.TabOf(raid) return Q.IsOptional(raid) and 'optional' or Q.KindOf(raid) end
 local MAX_DESCRIPTION = 2000
 
 function Q.CanPlay(class, role)
@@ -230,11 +241,11 @@ end
 
 function Q.IsClosed(raid) return raid.locked or raid.startsAt < Q.Now() - 3 * 3600 end
 
---- Événements à venir, tous ou d'un seul onglet (kind = "raid" ou "activity").
-function Q.UpcomingRaids(kind)
+--- Événements à venir, tous ou d'un seul onglet ("raid", "optional" ou "activity").
+function Q.UpcomingRaids(tab)
     local list, now = {}, Q.Now()
     for _, raid in pairs(QuinteEventDB.raids) do
-        if raid.startsAt >= now - 3 * 3600 and (kind == nil or Q.KindOf(raid) == kind) then list[#list + 1] = raid end
+        if raid.startsAt >= now - 3 * 3600 and (tab == nil or Q.TabOf(raid) == tab) then list[#list + 1] = raid end
     end
     table.sort(list, function(a, b) if a.startsAt ~= b.startsAt then return a.startsAt < b.startsAt end return a.id < b.id end)
     return list
@@ -532,20 +543,25 @@ end
 
 function Q.Summary()
     local raids = Q.UpcomingRaids()
-    Q.Print(#Q.UpcomingRaids('raid') .. ' raid(s) et ' .. #Q.UpcomingRaids('activity') .. ' activité(s) à venir.' .. (QuinteEventDB.feedGenerated and (' Liste du site du ' .. date('%d/%m à %H:%M', QuinteEventDB.feedGenerated) .. '.') or ' Aucune liste reçue du site pour l\'instant.'))
+    Q.Print(#Q.UpcomingRaids('raid') .. ' raid(s), ' .. #Q.UpcomingRaids('optional') .. ' raid(s) facultatif(s) et ' .. #Q.UpcomingRaids('activity') .. ' activité(s) à venir.' .. (QuinteEventDB.feedGenerated and (' Liste du site du ' .. date('%d/%m à %H:%M', QuinteEventDB.feedGenerated) .. '.') or ' Aucune liste reçue du site pour l\'instant.'))
     for i = 1, math.min(5, #raids) do
         local raid, mine = raids[i], Q.MySignup(raids[i].id)
-        Q.Print('· ' .. Q.FormatDate(raid.startsAt) .. ' — ' .. Q.Safe(raid.title) .. ' : ' .. Q.Roster(raid.id).confirmed .. '/' .. raid.size
+        Q.Print('· ' .. Q.FormatDate(raid.startsAt) .. ' — ' .. Q.Safe(raid.title) .. (Q.IsOptional(raid) and ' (facultatif)' or '') .. ' : ' .. Q.Roster(raid.id).confirmed .. '/' .. raid.size
             .. (mine and (' (toi : ' .. Q.STATUS_LABELS[mine.status] .. ')') or ' (non inscrit)'))
     end
     Q.Print(Q.SIGNUP_ELSEWHERE)
 end
 
---- À la connexion : prochain raid dans les 48 h où le joueur n'est pas inscrit.
+--- À la connexion : prochain raid dans les 48 h où le joueur n'est pas inscrit (un raid facultatif, rien d'obligatoire,
+--- seulement s'il ne manque aucun autre raid ni activité, 0.19.0).
 function Q.Reminder()
-    for _, raid in ipairs(Q.UpcomingRaids()) do
+    local list = {}
+    for _, optional in ipairs({ false, true }) do
+        for _, raid in ipairs(Q.UpcomingRaids()) do if Q.IsOptional(raid) == optional then list[#list + 1] = raid end end
+    end
+    for _, raid in ipairs(list) do
         if raid.startsAt > Q.Now() and raid.startsAt < Q.Now() + 48 * 3600 and not Q.IsClosed(raid) and not Q.MySignup(raid.id) then
-            Q.Print('Prochain raid : ' .. Q.Safe(raid.title) .. ', ' .. Q.FormatDate(raid.startsAt) .. '. Tu n\'es pas inscrit : '
+            Q.Print((Q.IsOptional(raid) and 'Prochain raid facultatif : ' or 'Prochain raid : ') .. Q.Safe(raid.title) .. ', ' .. Q.FormatDate(raid.startsAt) .. '. Tu n\'es pas inscrit : '
                 .. 'Discord ou le site de la guilde.')
             return
         end

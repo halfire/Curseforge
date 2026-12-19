@@ -3,7 +3,7 @@
 ## Group: Quintessence
 ## Notes: Module Quintessence - Calendrier des événements, raids et activités, inscrits, rosters et butins (onglet Événements, /qevent), reliés au site et à Discord. Nécessite l'addon Quintessence.
 ## Author: Quintessence
-## Version: 0.18.0
+## Version: 0.19.0
 ## SavedVariables: QuinteEventDB, QuinteRaidDB
 ## Dependencies: Quintessence
 ## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01

@@ -1,10 +1,10 @@
 {
- "version": "1.52.35",
+ "version": "1.52.36",
  "channel": "release",
  "addons": [
   [
    "Quintessence",
-   "1.52.35"
+   "1.52.36"
   ],
   [
    "quinte-craft",
@@ -16,7 +16,7 @@
   ],
   [
    "quinte-event",
-   "0.18.0"
+   "0.19.0"
   ],
   [
    "quinte-map",
@@ -39,5 +39,5 @@
    "0.6.0"
   ]
  ],
- "validated_beta_sha256": "83eeead7a18a8b9a5ebfc6886748b18c978ce45e9f24af9b973ffa932c54928a"
+ "validated_beta_sha256": "1b77e7d810bc846cea9aae96e4883a76cb3ec60959bb9dcb2f0236ed802ca8ca"
 }
