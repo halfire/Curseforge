@@ -5,8 +5,9 @@ import shutil
 import zipfile
 from pathlib import Path
 
+# quinte-loot (T336) : dans le pack des membres, donc aussi dans l'édition CurseForge à la prochaine promotion (accord du GM)
 # quinte-event (Événements) : dans l'édition CurseForge aussi depuis T331 (avant : pack des membres du site seulement)
-MEMBERS = {'Quintessence', 'quinte-craft', 'quinte-caract', 'quinte-event', 'quinte-bis', 'quinte-group', 'quinte-map', 'quinte-ban', 'quinte-ride', 'quinte-layer'}
+MEMBERS = {'Quintessence', 'quinte-craft', 'quinte-caract', 'quinte-event', 'quinte-bis', 'quinte-group', 'quinte-map', 'quinte-ban', 'quinte-ride', 'quinte-loot', 'quinte-layer'}
 OFFICER_FILES = {'Quintessence/Announce.lua', 'Quintessence/Officers.lua', 'Quintessence/GuildLog.lua', 'quinte-map/PvPLog.lua'}
 
 

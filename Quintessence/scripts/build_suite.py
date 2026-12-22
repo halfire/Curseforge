@@ -24,11 +24,13 @@ ADDONS=[
     ('quinte-bis','Core.lua'),
     ('quinte-ride','Protocol.lua'),
     ('quinte-recrut','Core.lua'),
-    ('quinte-ban','Core.lua')
+    ('quinte-ban','Core.lua'),
+    ('quinte-loot','Core.lua')
 ]
 # Pack du site et dépôt CurseForge : modules disponibles pour tous, dont la Liste noire et Ride the Bus (T230). Événements
-# (T312) : en lecture pour les membres, dans l'édition CurseForge aussi depuis T331.
-MEMBER_ADDONS=['Quintessence','quinte-craft','quinte-caract','quinte-event','quinte-bis','quinte-group','quinte-map','quinte-ban','quinte-ride']
+# (T312) : en lecture pour les membres, dans l'édition CurseForge aussi depuis T331. Quinteloot (T336) : chaque joueur du raid
+# doit l'avoir pour répondre au conseil de butin.
+MEMBER_ADDONS=['Quintessence','quinte-craft','quinte-caract','quinte-event','quinte-bis','quinte-group','quinte-map','quinte-ban','quinte-ride','quinte-loot']
 README="""Quintessence - {title}
 ===========================
 

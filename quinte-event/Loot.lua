@@ -1,7 +1,8 @@
 local _, Q = ...
 --[[
   Loots de raid notés en jeu : QuinteEventDB.loots = { ["<heure>:<objet>:<Nom>"] = {
-      time, item, name, quality, player, class, zone, instance, boss } }
+      time, item, name, quality, player, class, zone, instance, boss } }, et après un conseil de butin (quinte-loot, 0.20.0)
+      from = qui l'avait ramassé, reason = motif, was = { gagnants d'avant un changement }.
   Noté seulement dans une instance de raid où au moins la moitié du groupe est de la guilde, pour les objets
   de qualité épique ou plus (Q.LOOT_MIN_QUALITY). Part sur le site avec quinte-event.lua (page Importer) ;
   le site enlève les doublons quand plusieurs joueurs envoient le même raid. Gardé 180 jours en jeu.
@@ -57,6 +58,44 @@ local function groupInfo(player)
     return class, members == 0 or type(UnitIsInMyGuild) ~= 'function' or inGuild * 2 >= members
 end
 
+local dropped = {} -- objets désenchantés par le conseil avant l'arrivée du message du chat : { item, player, at }
+--- Même joueur ? (royaume ignoré, « Prénom » seul accepté contre « Prénom Nom »)
+local function sameLooter(a, b)
+    a, b = tostring(a):match('^[^%-]+') or '', tostring(b):match('^[^%-]+') or ''
+    if Quintessence.SameName(a, b) then return true end
+    local shortA, shortB = not a:find(' ', 1, true), not b:find(' ', 1, true)
+    return shortA ~= shortB and Quintessence.SameName(a:match('^[^ ]+'), b:match('^[^ ]+'))
+end
+--- Conseil de butin (quinte-loot) : l'objet change de mains. Sa ligne passe au gagnant avec son heure d'origine, pour que
+--- le site ne le compte qu'une fois. Champs de `a` : voir Quintessence.LootSinks dans quinte-loot/Votes.lua.
+function Q.CouncilLoot(a, now)
+    local item, winner = tonumber(a.itemID), type(a.winner) == 'string' and a.winner:match('^[^%-]+')
+    if not item or not winner then return nil end
+    local holder, limit = a.from or winner, math.min(tonumber(a.at) or now, now) - BOSS_WINDOW
+    local best, bestKey
+    for key, l in pairs(QuinteEventDB.loots) do
+        if type(l) == 'table' and l.item == item and (l.time or 0) >= limit and sameLooter(l.player, holder)
+            and (l.reason ~= nil) == (a.again and true or false) and (not best or l.time > best.time) then best, bestKey = l, key end
+    end
+    if not best then
+        if a.drop and not a.from then dropped[#dropped + 1] = { item = item, player = winner, at = now } end
+        return nil
+    end
+    QuinteEventDB.loots[bestKey] = nil
+    if a.drop then return nil end
+    if a.again then best.was = best.was or {}; best.was[#best.was + 1] = best.player end
+    if not sameLooter(winner, holder) then best.from, best.player, best.class = best.from or best.player, winner, a.class end
+    best.reason = a.reason
+    local key = best.time .. ':' .. item .. ':' .. best.player
+    if QuinteEventDB.loots[key] then key = key .. ':2' end -- (deux fois le même objet au même joueur)
+    QuinteEventDB.loots[key] = best
+    return key
+end
+Quintessence.LootSinks = type(Quintessence.LootSinks) == 'table' and Quintessence.LootSinks or {}
+Quintessence.LootSinks['quinte-event'] = function(award)
+    if Q.ready and type(award) == 'table' then Q.CouncilLoot(award, Q.Now()); Q.Changed(false) end
+end
+
 --- Note un message de butin si les conditions sont réunies. Retourne la clé enregistrée, ou nil.
 function Q.RecordLoot(message, now)
     local _, kind = IsInInstance()
@@ -81,6 +120,9 @@ function Q.RecordLoot(message, now)
     if Quintessence.SameName(player, Quintessence.PlayerName()) then class = select(2, UnitClass('player')) end
     local zone, _, _, _, _, _, _, instanceID = GetInstanceInfo()
     local boss = Q.lastBoss and now - Q.lastBoss.time <= BOSS_WINDOW and Q.lastBoss.name or nil
+    for i, d in ipairs(dropped) do -- (désenchanté par le conseil : ne compte pour personne)
+        if d.item == item and now - d.at <= BOSS_WINDOW and sameLooter(d.player, player) then table.remove(dropped, i); return nil end
+    end
     local key = now .. ':' .. item .. ':' .. player
     QuinteEventDB.loots[key] = { time = now, item = item, name = link:match('|h%[(.-)%]|h'), quality = quality, player = player,
         class = class, zone = zone, instance = instanceID, boss = boss }

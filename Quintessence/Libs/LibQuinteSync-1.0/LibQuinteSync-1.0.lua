@@ -997,7 +997,7 @@ function Instance:Dispatch2(envelope,sender,channel)
         if handler then safe(handler,data.d,sender,channel) end
     end
 end
--- realtimeOnly : en combat, seul un message temps réel ('X') est traité ; renvoie false pour un autre (gardé pour après)
+-- realtimeOnly : en combat ou en raid chargé, seul un message temps réel ('X') est traité ; renvoie false pour un autre (gardé pour après)
 function Instance:Payload(encoded,sender,channel,realtimeOnly,parts)
     local compressed=safe(Deflate.DecodeForWoWAddonChannel,Deflate,encoded)
     if not compressed or #compressed>MAX_ENCODED or not Guard:Size(compressed,MAX_RAW) then self.rejected=self.rejected+1;return true end
@@ -1076,11 +1076,12 @@ function Instance:Receive(prefix,text,channel,sender)
         self.stats.received=self.stats.received+1;self.stats.lastFrom=sender
         if not self.rosterKnown then self:RefreshRoster() end
         -- Sans liste de guilde, les modules ne peuvent pas vérifier les membres : on garde le message pour plus tard.
-        -- En raid chargé, seuls les gros messages (plusieurs parties) attendent ; un message court passe tout de suite.
+        -- En raid chargé, seuls les gros messages de synchro (plusieurs parties) attendent ; un message court passe tout de suite.
         local busy,reason=self:Busy(false,true)
         if (busy and (reason~='raid chargé' or total>1)) or self:WaitRoster() then
-            -- En combat, un message temps réel (SOS, alerte levée, layer) est livré tout de suite ; la synchro attend
-            if reason=='combat' and not self:WaitRoster() and self:Payload(encoded,sender,channel,true,total) then return end
+            -- En combat ou en raid chargé, un message temps réel (SOS, layer, séance de butin) est livré tout de suite, même en
+            -- plusieurs parties ; la synchro attend. (T335 : sous 30 images/s, il attendait que le jeu redevienne fluide.)
+            if (reason=='combat' or reason=='raid chargé') and not self:WaitRoster() and self:Payload(encoded,sender,channel,true,total) then return end
             -- (v11 : 256 messages ou 128 Kio ; au-delà, perte notée et rattrapage dès la reprise)
             if #self.deferredInput<DEFER_MAX and (self.deferredBytes or 0)+#encoded<=DEFER_BYTES then
                 self.deferredInput[#self.deferredInput+1]={encoded=encoded,sender=sender,channel=channel,at=clock(),parts=total}

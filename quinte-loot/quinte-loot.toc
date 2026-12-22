@@ -1,0 +1,29 @@
+## Interface: 16001, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
+## Title: |cff4a54e8Quintessence|r : Quinteloot
+## Group: Quintessence
+## Notes: Conseil de butin : réponses, votes, attribution, échanges et historique.
+## Author: Quintessence
+## Version: 0.1.1
+## Dependencies: Quintessence
+## SavedVariables: QuinteLootDB
+## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01
+Core.lua
+Settings.lua
+Items.lua
+Council.lua
+Session.lua
+Votes.lua
+Loot.lua
+Trade.lua
+Chat.lua
+History.lua
+Export.lua
+Share.lua
+Test.lua
+Widgets.lua
+ResponseUI.lua
+CouncilUI.lua
+PrepUI.lua
+HistoryUI.lua
+SettingsUI.lua
+UI.lua
