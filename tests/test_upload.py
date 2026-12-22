@@ -19,6 +19,7 @@ class Upload(unittest.TestCase):
             self.assertIn('quinte-ban/Core.lua',archive.namelist())
             self.assertIn('quinte-ban/quinte-ban.toc',archive.namelist())
             self.assertIn('quinte-ride/quinte-ride.toc',archive.namelist())
+            self.assertIn('quinte-loot/quinte-loot.toc',archive.namelist())
             self.assertFalse(any(Path(n).name in m.OFFICER_FILES for n in archive.namelist()))
 
     def test_members_only(self):
@@ -28,9 +29,11 @@ class Upload(unittest.TestCase):
                 (root/a).mkdir();(root/a/f'{a}.toc').write_text('## Version: 1.2.3')
             self.assertTrue(m.build_zip(root,rows).startswith(b'PK'))
             with self.assertRaises(SystemExit):m.build_zip(root,rows+[['quinte-recrut','1.0.0']])
-            # Événements (T331) : accepté ; les éditions d'avant, sans lui, aussi ; tout autre manque est refusé
-            self.assertIn('quinte-event',m.MEMBER_ADDONS)
-            self.assertTrue(m.build_zip(root,[r for r in rows if r[0]!='quinte-event']).startswith(b'PK'))
+            # Quinteloot (T339) et Événements (T331) : acceptés ; les éditions d'avant, sans eux, aussi ; tout autre manque est refusé
+            self.assertLessEqual({'quinte-event','quinte-loot'},m.MEMBER_ADDONS)
+            self.assertTrue(m.build_zip(root,[r for r in rows if r[0]!='quinte-loot']).startswith(b'PK'))
+            self.assertTrue(m.build_zip(root,[r for r in rows if r[0] not in ('quinte-event','quinte-loot')]).startswith(b'PK'))
+            with self.assertRaises(SystemExit):m.build_zip(root,[r for r in rows if r[0]!='quinte-event'])
             with self.assertRaises(SystemExit):m.build_zip(root,[r for r in rows if r[0]!='quinte-craft'])
             (root/'Quintessence/Officers.lua').write_text('interdit')
             with self.assertRaises(SystemExit):m.build_zip(root,rows)
