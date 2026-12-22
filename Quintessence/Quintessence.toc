@@ -1,10 +1,10 @@
-## Interface: 16001, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
+## Interface: 16001, 16002, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
 ## Title: |cff4a54e8Quintessence|r
 ## Group: Quintessence
 ## Notes: Conteneur des addons de la guilde Quintessence : synchro de guilde commune et fenêtre à onglets (/quinte).
 ## Author: Quintessence
 ## X-Quinte-Edition: curseforge
-## Version: 1.52.38
+## Version: 1.52.39
 ## SavedVariables: QuintessenceDB
 ## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01
 ## AddonCompartmentFunc: Quintessence_Toggle

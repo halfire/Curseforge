@@ -13,7 +13,7 @@ local addonName, Q = ...
   Règles : uniquement nos propres cadres, aucune écriture dans les objets de Blizzard, valeurs secrètes jamais comparées.
 ]]
 local Core = Quintessence
-Q.name, Q.version = addonName or 'quinte-loot', '0.1.1'
+Q.name, Q.version = addonName or 'quinte-loot', '0.1.2'
 Q.debug = { errors = {} }
 Q.addons = {}   -- joueurs du groupe qui ont répondu : [clé] = { name, v = version, at, on = actif }
 

@@ -1,10 +1,10 @@
 {
- "version": "1.52.38",
+ "version": "1.52.39",
  "channel": "release",
  "addons": [
   [
    "Quintessence",
-   "1.52.38"
+   "1.52.39"
   ],
   [
    "quinte-craft",
@@ -40,8 +40,8 @@
   ],
   [
    "quinte-loot",
-   "0.1.1"
+   "0.1.2"
   ]
  ],
- "validated_beta_sha256": "427536c3d4eec523291b8254235f8412843594942fb2d807cab9856295557815"
+ "validated_beta_sha256": "6181dce20bf5a2e65dc65789cdd06ddf33a254abaefdb4087773289d7e4feddd"
 }

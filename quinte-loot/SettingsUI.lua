@@ -36,7 +36,7 @@ local function column(p, x, width, bind)
     function col:refresh() for _, item in ipairs(self.items) do item:refresh() end end
     return col
 end
-local QUALITY = { { 2, 'Inhabituel (vert)' }, { 3, 'Rare (bleu)' }, { 4, 'Épique (violet)' }, { 5, 'Légendaire' } }
+local QUALITY = Q.QUALITY
 local USAGE = { { 'always', 'Toujours' }, { 'ask', 'Demander' }, { 'never', 'Jamais' } }
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -314,7 +314,7 @@ Q.AddPage({ id = 'rules', label = 'Règles', w = 80, leader = true, create = fun
     a:check('groupLootGuild', 'Seulement si 80 % du groupe est de la guilde')
     a:title('Objets à part')
     local kind = 'ignore'
-    local which = W.Choice(p, 0, a.y, 172, { { 'ignore', 'Toujours ignorés' }, { 'always', 'Toujours proposés' } }, function() return kind end, function(v) kind = v; Q.Refresh('settings') end)
+    local which = W.Choice(p, 0, a.y, 172, { { 'ignore', 'Toujours ignorés' }, { 'always', 'Toujours donnés d’office' } }, function() return kind end, function(v) kind = v; Q.Refresh('settings') end)
     local entry = W.Field(p, 180, a.y - 1, W1 - 180, 'Lien ou n°, puis Entrée', 400)
     entry.onEnter = function(text)
         local id = Q.ItemID(text)

@@ -1,4 +1,4 @@
-## Interface: 16001, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
+## Interface: 16001, 16002, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
 ## Title: |cff4a54e8Quintessence|r : Donjons & Quêtes
 ## Group: Quintessence
 ## Notes: Module Quintessence - Compagnon de leveling, quêtes partagées, préférences de donjons et Codex secret de WoW Forever (/qgroup).

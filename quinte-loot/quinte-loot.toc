@@ -1,9 +1,9 @@
-## Interface: 16001, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
+## Interface: 16001, 16002, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
 ## Title: |cff4a54e8Quintessence|r : Quinteloot
 ## Group: Quintessence
 ## Notes: Conseil de butin : réponses, votes, attribution, échanges et historique.
 ## Author: Quintessence
-## Version: 0.1.1
+## Version: 0.1.2
 ## Dependencies: Quintessence
 ## SavedVariables: QuinteLootDB
 ## IconTexture: Interface\Icons\INV_Misc_Head_Dragon_01

@@ -11,6 +11,8 @@ local MAX_BUTTONS, MAX_REASONS = 10, 10
 Q.MAX_BUTTONS, Q.MAX_REASONS = MAX_BUTTONS, MAX_REASONS
 
 -- Couleurs proposées pour les boutons et les motifs
+Q.QUALITY = { { 2, 'Inhabituel (vert)' }, { 3, 'Rare (bleu)' }, { 4, 'Épique (violet)' }, { 5, 'Légendaire' } }
+function Q.QualityName(n) for _, q in ipairs(Q.QUALITY) do if q[1] == n then return (q[2]:gsub(' %(.*', '')) end end; return '?' end
 Q.PALETTE = {
     { 'vert', '5cd1a8' }, { 'bleu', '5c8fed' }, { 'or', 'd9b35c' }, { 'orange', 'e8894a' }, { 'rouge', 'e5545c' },
     { 'violet', 'b07ae8' }, { 'rose', 'e87ab8' }, { 'turquoise', '4ac3d6' }, { 'gris', '94a1b8' }, { 'blanc', 'e8ebf2' },

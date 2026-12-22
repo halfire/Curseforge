@@ -307,6 +307,7 @@ end
 
 local function create()
     window = W.Window('council', 'Conseil de butin', WIDTH, HEIGHT)
+    window:HookScript('OnShow', function() Q.Run('tableau', Q.RefreshCouncil) end) -- (rangé pendant un combat, il revient à jour)
     window.body = CreateFrame('Frame', nil, window)
     window.body:SetPoint('TOPLEFT', 0, 0); window.body:SetSize(WIDTH, HEIGHT)
     local p = window.body

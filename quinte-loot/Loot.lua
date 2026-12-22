@@ -7,9 +7,11 @@ local _, Q = ...
     - butin de groupe : le raid passe, le chef prend (réglage coupé par défaut) ;
     - « plus tard » : QuinteLootDB.later = { { link, boss, zone, at, till = fin du délai d'échange } … }.
   Q.prep = { { link, boss, owner, at, src = { kind = 'corpse' | 'bag' | 'player', key } } … }
+  Q.skipped = { at, hidden, { link, why, key } … } : objets du dernier cadavre laissés de côté par les règles, dits dans la
+  fenêtre de préparation et ajoutés d'un clic (Q.AddSkipped).
 ]]
-Q.prep = {}
-local seen = {}            -- [clé du cadavre et de la case] = true : une fenêtre du butin rouverte n'ajoute rien deux fois
+Q.prep, Q.skipped = {}, { at = 0, hidden = 0 }
+local seen = {}            -- [clé du cadavre et de la case] = heure : une fenêtre du butin rouverte n'ajoute rien deux fois
 local lootOpen, handing = false, nil
 local BOP_SECONDS, LATER_SECONDS = 2 * 3600, 6 * 3600
 
@@ -77,24 +79,45 @@ end
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Fenêtre du butin
 -- ---------------------------------------------------------------------------------------------------------------------
-local function slotKey(slot, link)
+--- Clé d'une case : numéro du cadavre et case. Si le jeu ne donne pas ce numéro (absent ou secret) : « ? », dernier boss tué,
+--- objet et rang parmi les objets identiques ; une telle clé n'est retenue que NO_ID_SECONDS.
+local NO_ID_SECONDS = 600
+local function vague(key) return key:sub(1, 1) == '?' end
+local function slotKey(slot, link, copies)
     local guid = Q.PlainText(call('GetLootSourceInfo', slot))
-    return guid and (guid .. ':' .. slot) or nil
+    if guid then return guid .. ':' .. slot end
+    local item = Q.ItemKey(link) or link
+    copies[item] = (copies[item] or 0) + 1
+    return '?' .. (Q.lastBoss and Q.lastBoss.at or 0) .. ':' .. item .. ':' .. copies[item]
 end
---- Objets du cadavre ouvert : { { slot, link, quality, locked } … }.
+local function isSeen(key)
+    local at = seen[key]
+    return at ~= nil and (not vague(key) or Q.Clock() - at < NO_ID_SECONDS)
+end
+--- Cette case est-elle déjà dans la préparation ou dans ma séance ?
+local function holds(key)
+    for _, e in ipairs(Q.prep) do if e.src and e.src.key == key then return true end end
+    if Q.session and Q.IsMine() and not Q.session.test then
+        for _, item in ipairs(Q.session.items) do if item.src and item.src.key == key then return true end end
+    end
+    return false
+end
+--- Objets du cadavre ouvert : { { slot, link, quality, locked, key } … }, et le nombre de liens cachés par le jeu.
 function Q.CorpseItems()
-    local out = {}
+    local out, copies, hidden = {}, {}, 0
     for slot = 1, tonumber(call('GetNumLootItems')) or 0 do
         if call('LootSlotHasItem', slot) ~= false then
-            local link = Q.PlainText(call('GetLootSlotLink', slot))
+            local got, raw = pcall(GetLootSlotLink, slot)
+            if got and Q.Secret(raw) then hidden = hidden + 1 end
+            local link = got and Q.PlainText(raw) or nil
             if link and link:find('item:', 1, true) then
                 local ok, _, _, _, _, quality, locked = pcall(GetLootSlotInfo, slot)
                 out[#out + 1] = { slot = slot, link = link, quality = ok and tonumber(Q.Plain(quality)) or (Q.Item(link) or {}).quality or 0,
-                    locked = ok and Q.Plain(locked) == true, key = slotKey(slot, link) }
+                    locked = ok and Q.Plain(locked) == true, key = slotKey(slot, link, copies) }
             end
         end
     end
-    return out
+    return out, hidden
 end
 local function threshold()
     local fn = (C_PartyInfo and C_PartyInfo.GetLootThreshold) or GetLootThreshold
@@ -121,12 +144,65 @@ function Q.AutoTarget(link, quality)
         if p and p.online then return p.name, s.reasons[s.autoReason] end
     end
 end
+--- Objet à distribuer selon les règles ? Sinon la raison, clé de WHY.
 local function wanted(link, quality)
     local s, info = Q.Settings(), Q.Item(link)
-    if not info or s.ignore[info.id] or quality < math.max(s.minQuality, 2) then return false end
-    if info.bind == 2 and not s.addBoE then return false end
-    if info.bind == 4 or info.classID == 12 then return false end -- objet de quête : jamais distribué
+    if not info then return false end
+    if info.bind == 4 or info.classID == 12 then return false, 'quest' end -- objet de quête : jamais distribué
+    if s.ignore[info.id] then return false, 'ignore' end
+    if quality < math.max(s.minQuality, 2) then return false, 'quality' end
+    if info.bind == 2 and not s.addBoE then return false, 'boe' end
     return true
+end
+local WHY = { quality = 'sous ta qualité minimum', boe = '« lié quand équipé »', ignore = 'dans tes objets « toujours ignorés »', quest = 'objet de quête',
+    floor = 'sous le seuil du butin du groupe' }
+local ORDER = { 'quality', 'boe', 'ignore', 'floor', 'quest' }
+--- (sous le seuil du groupe, le jeu laisse chacun ramasser : rien à remettre depuis le cadavre)
+local function addable(e) return e.why ~= 'quest' and e.why ~= 'floor' and not holds(e.key) end
+--- Objets du dernier cadavre laissés de côté (un quart d'heure), et ceux qu'on peut ajouter quand même.
+function Q.Skipped()
+    local all, can = {}, {}
+    if Q.Now() - Q.skipped.at >= 900 then return all, can end
+    for _, e in ipairs(Q.skipped) do
+        if not holds(e.key) then all[#all + 1] = e; if addable(e) then can[#can + 1] = e end end
+    end
+    return all, can
+end
+function Q.SkippedWhy(e) return WHY[e.why] end
+--- « 2 objets laissés de côté : 1 sous ta qualité minimum (Épique), 1 « lié quand équipé » »
+function Q.SkippedText(list)
+    local n, parts = {}, {}
+    for _, e in ipairs(list) do n[e.why] = (n[e.why] or 0) + 1 end
+    for _, why in ipairs(ORDER) do
+        if n[why] then parts[#parts + 1] = n[why] .. ' ' .. WHY[why] .. (why == 'quality' and (' (' .. Q.QualityName(math.max(Q.Settings().minQuality, 2)) .. ')') or '') end
+    end
+    return Q.Plural(#list, 'objet laissé', 'objets laissés') .. ' de côté : ' .. table.concat(parts, ', ')
+end
+--- Ajoute quand même les objets laissés de côté. Rend leur nombre.
+function Q.AddSkipped()
+    local n = 0
+    for _, e in ipairs(select(2, Q.Skipped())) do
+        seen[e.key] = Q.Clock()
+        if Q.AddPrep(e.link, { kind = 'corpse', key = e.key }) then n = n + 1 end
+    end
+    Q.Refresh('prep')
+    return n
+end
+--- Pourquoi la préparation est vide, en clair (fenêtre « Préparer la séance »).
+function Q.PrepWhy()
+    if not Q.InGroup() then return 'Tu n’es pas en groupe. Pour essayer seul : /qloot test.' end
+    local leader = Q.LootLeader()
+    if not Q.Same(leader, Q.Me()) then return 'Le butin est dirigé par ' .. (leader and Q.Name(leader) or 'quelqu’un d’autre') .. ' : lui seul ouvre une séance.' end
+    local method = Q.LootMethod()
+    if method ~= 'master' then
+        return 'Mode de butin : ' .. (Q.METHOD_LABELS[method] or 'inconnu') .. '. '
+            .. (Q.Handling() and Q.Settings().autoAdd and 'Un objet vient ici quand tu le ramasses, ou ajoute-le ci-dessous.' or 'Ajoute ci-dessous les objets que tu as ramassés.')
+    end
+    local all, can = Q.Skipped()
+    if #all > 0 then return Q.SkippedText(all) .. '.' .. (#can > 0 and ' Bouton en haut à droite pour les ajouter quand même.' or '') end
+    if lootOpen and Q.skipped.hidden > 0 then return 'Le jeu cache les objets de ce cadavre. Ramasse-les, puis « Objets du sac ».' end
+    if lootOpen then return 'Rien à distribuer sur ce cadavre. Tu peux ajouter un objet ci-dessous.' end
+    return 'Ouvre le cadavre d’un boss : ses objets viennent ici. Ou ajoute un objet ci-dessous.'
 end
 --- Déjà dans ma séance ? Après un /reload ou un plantage, « seen » est vide : la case est reconnue par sa clé, et un objet
 --- rendu par le conseil (qui ne sait pas où il est) retrouve son cadavre au lieu d'être proposé une seconde fois.
@@ -143,27 +219,46 @@ local function inSession(e)
     end
     return false
 end
-function Q.ScanCorpse()
-    if not Q.Handling() then return end
-    local method = Q.LootMethod()
-    if method ~= 'master' then return end
+--- Objets du cadavre ouvert vers la préparation. Aussi quand l'addon n'est pas en service mais que le maître du butin a
+--- ouvert la fenêtre de préparation (rien n'est alors donné d'office). quiet : la fenêtre ne s'ouvre pas d'elle-même.
+local told = {}
+function Q.ScanCorpse(quiet)
+    local handling = Q.Handling()
+    if not lootOpen or not (handling or (Q.IsLootLeader() and Q.PrepShown and Q.PrepShown())) then return end
+    if Q.LootMethod() ~= 'master' then return end
     local floor, added = threshold(), 0
-    for _, e in ipairs(Q.CorpseItems()) do
-        if e.key and not seen[e.key] and inSession(e) then seen[e.key] = true end
-        if e.key and not seen[e.key] and e.quality >= floor then
-            local target, reason = Q.AutoTarget(e.link, e.quality)
+    local items, hidden = Q.CorpseItems()
+    Q.skipped = { at = Q.Now(), hidden = hidden }
+    local function skip(e, why) if why and e.quality >= 2 then table.insert(Q.skipped, { link = e.link, why = why, key = e.key, quality = e.quality }) end end
+    for _, e in ipairs(items) do
+        if not isSeen(e.key) and (holds(e.key) or inSession(e)) then seen[e.key] = Q.Clock() end
+        if isSeen(e.key) then -- déjà traité
+        elseif e.quality < floor then skip(e, 'floor')
+        else
+            local target, reason
+            if handling then target, reason = Q.AutoTarget(e.link, e.quality) end
+            local ok, why = wanted(e.link, e.quality)
             if target then
-                seen[e.key] = true
+                seen[e.key] = Q.Clock()
                 Q.GiveCorpse(e.link, target, function()
                     Q.Print(Q.ChatLink(e.link) .. ' donné d’office à ' .. Q.Name(target) .. (reason and (' (' .. Q.Safe(reason.text) .. ')') or '') .. '.')
                 end, function(why) Q.Print(Q.ChatLink(e.link) .. ' pas donné d’office : ' .. why) end)
-            elseif wanted(e.link, e.quality) then
-                seen[e.key] = true
+            elseif ok then
+                seen[e.key] = Q.Clock()
                 if Q.AddPrep(e.link, { kind = 'corpse', key = e.key }) then added = added + 1 end
-            end
+            else skip(e, why) end
         end
     end
-    if added > 0 then Q.PrepReady() end
+    if added > 0 and handling and not quiet then Q.PrepReady() end
+    -- Rien pris sur ce cadavre alors qu'il avait mieux que du vert : dit une fois, sinon l'addon paraît en panne
+    local _, can = Q.Skipped()
+    local best = 0
+    for _, e in ipairs(can) do best = math.max(best, e.quality) end
+    if handling and added == 0 and #Q.prep == 0 and best >= 3 and (bossNow() or best >= Q.Settings().minQuality) and not told[can[1].key] then
+        told[can[1].key] = true
+        Q.Print(Q.SkippedText(can) .. '. Pour les distribuer quand même : /qloot ajouter.')
+    end
+    Q.Refresh('prep')
 end
 --- Nouveaux objets prêts : séance directe si la règle le dit, sinon la fenêtre de préparation s'ouvre.
 function Q.PrepReady()
@@ -186,6 +281,7 @@ Q.On('LOOT_OPENED', opened)
 Q.On('LOOT_CLOSED', function()
     lootOpen = false
     if handing then handing.fail('la fenêtre du butin s’est fermée.') end
+    Q.Refresh('prep')
 end)
 function Q.LootIsOpen() return lootOpen end
 
@@ -204,7 +300,8 @@ local function nextGive()
     if Q.LootMethod() ~= 'master' then return job.fail('le groupe n’est pas en maître du butin.') end
     local wantedKey, found = Q.ItemKey(job.link), nil
     for _, e in ipairs(Q.CorpseItems()) do
-        if (job.key and e.key == job.key) or (not job.key and Q.ItemKey(e.link) == wantedKey) then found = e; break end
+        local exact = job.key and not vague(job.key) and not vague(e.key) -- (sinon, sans numéro de cadavre : le même objet)
+        if (exact and e.key == job.key) or (not exact and Q.ItemKey(e.link) == wantedKey) then found = e; break end
     end
     if not found then return job.fail('l’objet n’est plus sur ce cadavre.') end
     if found.locked then return job.fail('un autre joueur a verrouillé l’objet.') end
@@ -310,8 +407,21 @@ Q.On('CHAT_MSG_LOOT', function(text)
         if known and wanted(link, known.quality or 0) and Q.AddPrep(link, { kind = 'bag' }) then Q.PrepReady() end
     end)
 end)
---- Ajoute un objet à la main : lien, identifiant, ou « tout » (objets échangeables du sac).
-function Q.AddByHand(text)
+--- D'où vient un objet ajouté à la main : du cadavre ouvert s'il y est et n'est pas déjà pris, sinon des sacs.
+local function handSource(link)
+    if lootOpen and Q.LootMethod() == 'master' then
+        local wantedKey = Q.ItemKey(link)
+        for _, e in ipairs(Q.CorpseItems()) do
+            if Q.ItemKey(e.link) == wantedKey and not holds(e.key) then
+                seen[e.key] = Q.Clock()
+                return { kind = 'corpse', key = e.key }
+            end
+        end
+    end
+    return { kind = 'bag' }
+end
+--- Ajoute un objet à la main : lien, identifiant, ou « tout » (objets échangeables du sac). fromBags : glissé depuis les sacs.
+function Q.AddByHand(text, fromBags)
     if type(text) ~= 'string' or text == '' then return 0 end
     if text:lower() == 'tout' or text:lower() == 'sacs' then
         local n = 0
@@ -321,10 +431,11 @@ function Q.AddByHand(text)
         return n
     end
     local n = 0
-    for link in text:gmatch('|c[^|]*|Hitem:.-|h.-|h|r') do if Q.AddPrep(link, { kind = 'bag' }) then n = n + 1 end end
+    local function put(link) if Q.AddPrep(link, fromBags and { kind = 'bag' } or handSource(link)) then n = n + 1 end end
+    for link in text:gmatch('|c[^|]*|Hitem:.-|h.-|h|r') do put(link) end
     if n == 0 then
         local id = Q.ItemID(text)
-        if id and Q.AddPrep(text:match('item:[%-%d:]+') or ('item:' .. id), { kind = 'bag' }) then n = 1 end
+        if id then put(text:match('item:[%-%d:]+') or ('item:' .. id)) end
     end
     return n
 end

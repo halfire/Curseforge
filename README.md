@@ -12,6 +12,10 @@ T83 : projet CurseForge 1786751, variable GitHub CF_PROJECT_ID. Le workflow acce
 
 Déploiement vérifié le 12 novembre 2026 : [Pack CurseForge #44](https://github.com/halfire/Curseforge/actions/runs/43320808953) réussi (commit 178c476). Release 1.44.3 reçue par le projet 1786751, fichier 9582601, client Forever 1.60.1. Statut initial CurseForge « Processing » ; approbation de modération distincte. Les futurs changements de pack.json Release sur main déclenchent le même envoi.
 
+Édition 1.52.39 (T340, 22 décembre 2026) : Quinteloot dit pourquoi le bouton « Ouvrir la séance » est gris, montre les objets
+laissés de côté par les règles et les ajoute d'un clic ; Maj+clic ou glisser un objet l'ajoute. Tous les addons déclarent WoW
+Forever 1.60.2. Mêmes dix addons membres.
+
 Édition 1.52.38 (T339, 22 décembre 2026) : **Quinteloot** rejoint l'édition (dix addons membres) : en raid, chacun répond
 aux objets du boss, le conseil vote et le maître du butin attribue ; historique et rappel des échanges. `/qloot`.
 

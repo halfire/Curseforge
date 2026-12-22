@@ -1,4 +1,4 @@
-## Interface: 16001, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
+## Interface: 16001, 16002, 110207, 120000, 120001, 120005, 120007, 120100, 120105, 120200
 ## Title: |cff4a54e8Quintessence|r : Événements
 ## Group: Quintessence
 ## Notes: Module Quintessence - Calendrier des événements, raids et activités, inscrits, rosters et butins (onglet Événements, /qevent), reliés au site et à Discord. Nécessite l'addon Quintessence.

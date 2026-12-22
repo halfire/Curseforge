@@ -625,6 +625,7 @@ function Q.Activate(on)
     if on then
         Q.QueueRules()
         Q.Print('Quinteloot dirige le butin de ce groupe. Page : /qloot.')
+        Q.ScanCorpse() -- un cadavre peut être déjà ouvert
     end
     Q.Refresh('session')
 end
